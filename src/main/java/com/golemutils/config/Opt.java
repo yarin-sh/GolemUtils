@@ -7,21 +7,23 @@ import java.lang.annotation.Target;
 
 /**
  * Describes one setting in {@link Settings}. The settings screen is generated from these
- * annotations.
+ * annotations: {@code boolean} fields become switches, {@code int} fields sliders (or a selector
+ * with {@link #options()}, or a color with {@link #color()}), and {@code List<String>} fields an
+ * editable list.
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.FIELD)
 public @interface Opt {
-	/** Display name shown on the settings screen. */
+	/** Display name. */
 	String name();
 
-	/** Category tab, e.g. "On Screen". */
+	/** Category in the sidebar, e.g. "HUD". */
 	String category();
 
-	/** Group inside the category, e.g. "Location". */
+	/** Group (collapsible section) inside the category, e.g. "Location". */
 	String sub();
 
-	/** Tooltip text. */
+	/** Description shown under the name. */
 	String desc() default "";
 
 	/** Minimum value for integer sliders. */
@@ -29,6 +31,12 @@ public @interface Opt {
 
 	/** Maximum value for integer sliders. */
 	int max() default 100;
+
+	/** Unit shown after a slider value, e.g. "s" or "%". */
+	String suffix() default "";
+
+	/** If true, the stored int is in tenths and the slider shows it with one decimal (15 → "1.5"). */
+	boolean tenths() default false;
 
 	/** If non-empty, the int field is a selector index into these labels. */
 	String[] options() default {};

@@ -45,8 +45,6 @@ public final class PrefireRenderer {
 	private static final int GRAY = 0xFFAAAAAA;
 	/** Seconds from Stage 5 to the Golem spawn. */
 	private static final double SPAWN_DELAY = 20.0;
-	/** The aim lock releases itself this many seconds before the Golem spawns. */
-	private static final double LOCK_RELEASE_BEFORE_SPAWN = 1.0;
 	/** Ragnarock cast time in seconds. */
 	private static final double RAGNAROCK_CAST = 3.0;
 	/** Distance of the aim marker from your eyes. */
@@ -206,9 +204,7 @@ public final class PrefireRenderer {
 		return new BlockPos(p[0], p[1], p[2]);
 	}
 
-	/** Whether the aim lock is armed ({@code /golemutils prefire lock}). */
-	private static boolean aimLockArmed;
-	/** Whether mouse look is currently locked (armed + on the angle + holding a Terminator). */
+	/** Whether mouse look is currently locked (lock on + on the angle + holding a lock item). */
 	private static boolean aimLocked;
 	/** Once locked, unlock if the angle drifts this far (e.g. you got pushed), so you can re-aim. */
 	private static final double LOCK_DRIFT_DEG = 1.0;
@@ -221,42 +217,77 @@ public final class PrefireRenderer {
 	}
 
 	/**
-	 * @return true while the aim lock is armed
+	 * @return true while the aim lock setting is on (armed)
 	 */
 	public static boolean isAimLockArmed() {
-		return aimLockArmed;
+		return Settings.INSTANCE.aimlock;
 	}
 
 	/**
-	 * Arms or disarms the aim lock. Arming never moves your view: the lock only engages once you
-	 * aim at the prefire angle yourself while holding a Terminator.
+	 * Turns the aim lock setting on or off and saves it. Arming never moves your view: the lock only
+	 * engages once you aim at the prefire angle yourself while holding one of the lock items.
 	 *
 	 * @return true if the lock is now armed
 	 */
 	public static boolean toggleAimLock() {
-		aimLockArmed = !aimLockArmed;
+		Settings.INSTANCE.aimlock = !Settings.INSTANCE.aimlock;
+		Settings.save();
 		aimLocked = false;
-		return aimLockArmed;
+		return Settings.INSTANCE.aimlock;
 	}
 
-	/** Disarms and releases the aim lock (world change). */
+	/** Releases the current lock without changing the setting (world change). */
 	public static void releaseAimLock() {
-		aimLockArmed = false;
 		aimLocked = false;
 	}
 
 	/**
-	 * Whether the player is holding a Terminator in the main hand (by item name or SkyBlock id).
+	 * Reads the SkyBlock item ID (the "id" in the item's custom data), e.g. "TERMINATOR".
+	 *
+	 * @param stack the item
+	 * @return the ID, or null if the item has none
+	 */
+	public static String skyblockId(net.minecraft.world.item.ItemStack stack) {
+		if (stack == null || stack.isEmpty()) return null;
+		var data = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+		if (data == null) return null;
+		String id = data.copyTag().getStringOr("id", "");
+		return id.isEmpty() ? null : id;
+	}
+
+	/**
+	 * Reads the Minecraft item ID, e.g. "minecraft:bow".
+	 *
+	 * @param stack the item
+	 * @return the ID, or null for an empty stack
+	 */
+	public static String minecraftId(net.minecraft.world.item.ItemStack stack) {
+		if (stack == null || stack.isEmpty()) return null;
+		return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+	}
+
+	/**
+	 * Whether the main-hand item is in the "Lock items" list. Matches the SkyBlock ID or the
+	 * Minecraft ID ("bow" also matches "minecraft:bow"), ignoring case. Nothing is built in: an
+	 * empty list never matches.
 	 *
 	 * @param player the player
-	 * @return true when holding a Terminator
+	 * @return true when holding a lock item
 	 */
-	private static boolean holdingTerminator(net.minecraft.world.entity.player.Player player) {
+	private static boolean holdingLockItem(net.minecraft.world.entity.player.Player player) {
+		List<String> items = Settings.INSTANCE.aimlockitems;
+		if (items == null || items.isEmpty()) return false;
 		var stack = player.getMainHandItem();
-		if (stack.isEmpty()) return false;
-		if (stack.getHoverName().getString().contains("Terminator")) return true;
-		var data = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
-		return data != null && data.copyTag().toString().contains("\"TERMINATOR\"");
+		String sb = skyblockId(stack), mc = minecraftId(stack);
+		if (mc == null) return false;
+		for (String raw : items) {
+			if (raw == null) continue;
+			String id = raw.trim();
+			if (id.isEmpty()) continue;
+			if (sb != null && sb.equalsIgnoreCase(id)) return true;
+			if (mc.equalsIgnoreCase(id) || mc.equalsIgnoreCase("minecraft:" + id)) return true;
+		}
+		return false;
 	}
 
 	/**
@@ -273,22 +304,24 @@ public final class PrefireRenderer {
 	}
 
 	/**
-	 * Updates the aim lock once per tick. Engages when armed, holding a Terminator and aiming within
-	 * {@value #ON_TARGET_DEG}° of the prefire angle; releases when you switch items, the angle drifts
-	 * more than {@value #LOCK_DRIFT_DEG}°, 1 s before the Golem spawns, or when there is no target.
-	 * Never changes your view itself; clicking still works while locked.
+	 * Updates the aim lock once per tick. Engages when the lock is on, you hold a lock item and aim
+	 * within {@value #ON_TARGET_DEG}° of the prefire angle; releases when you switch items, the angle
+	 * drifts more than {@value #LOCK_DRIFT_DEG}°, the "Unlock before spawn" time is reached, or there
+	 * is no target. Never changes your view itself; clicking still works while locked.
 	 */
 	private static void updateAimLock() {
 		var player = Minecraft.getInstance().player;
 		boolean wasLocked = aimLocked;
 		aimLocked = false;
-		if (!aimLockArmed || player == null) return;
+		Settings s = Settings.INSTANCE;
+		if (!s.aimlock || player == null) return;
+		double release = s.aimlockrelease / 10.0;
 		if (GolemTracker.stage == 5 && GolemTracker.stage5Start > 0
-				&& SPAWN_DELAY - (System.currentTimeMillis() - GolemTracker.stage5Start) / 1000.0 <= LOCK_RELEASE_BEFORE_SPAWN) {
-			if (wasLocked) com.golemutils.util.Chat.prefixed("Aim lock released (Golem spawns in 1s).");
+				&& SPAWN_DELAY - (System.currentTimeMillis() - GolemTracker.stage5Start) / 1000.0 <= release) {
+			if (wasLocked) com.golemutils.util.Chat.prefixed("Aim lock released (Golem spawns in " + TextUtil.fixed(release, 1) + "s).");
 			return;
 		}
-		if (GolemTracker.stage == 0 || GolemTracker.stage == GolemTracker.STAGE_SPAWNED || !holdingTerminator(player)) return;
+		if (GolemTracker.stage == 0 || GolemTracker.stage == GolemTracker.STAGE_SPAWNED || !holdingLockItem(player)) return;
 		Vec3 target = liveTarget();
 		if (target == null) return;
 		ArrowSolver.Aim aim = ArrowSolver.solve(player.getEyePosition(), target);
@@ -452,7 +485,7 @@ public final class PrefireRenderer {
 		if (aimLocked) {
 			centered(g, font, "AIM LOCKED", x, y, WARN);
 			y += 10;
-		} else if (aimLockArmed) {
+		} else if (Settings.INSTANCE.aimlock) {
 			centered(g, font, "Aim lock armed", x, y, GRAY);
 			y += 10;
 		}

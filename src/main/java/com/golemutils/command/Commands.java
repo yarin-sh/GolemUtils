@@ -57,7 +57,7 @@ public final class Commands {
 			List<String> options = completions(args);
 			int start = builder.getStart() + input.length() - last.length();
 			var b = builder.createOffset(start);
-			for (String o : options) if (o.startsWith(last.toLowerCase())) b.suggest(o);
+			for (String o : options) if (o.toLowerCase().startsWith(last.toLowerCase())) b.suggest(o);
 			return b.buildFuture();
 		};
 
@@ -99,6 +99,12 @@ public final class Commands {
 		}
 		if (args.length == 3 && a0.equals("prefire") && List.of("set", "clear", "suggest", "mark", "unmark").contains(args[1].toLowerCase())) {
 			return List.of(GolemTracker.SPOT_IDS);
+		}
+		if (args.length == 3 && a0.equals("prefire") && args[1].equalsIgnoreCase("lock")) {
+			return List.of("add", "remove", "list");
+		}
+		if (args.length == 4 && a0.equals("prefire") && args[1].equalsIgnoreCase("lock") && args[2].equalsIgnoreCase("remove")) {
+			return List.copyOf(Settings.INSTANCE.aimlockitems);
 		}
 		if (args.length == 3 && a0.equals("loottracker")) {
 			return switch (args[1].toLowerCase()) {
@@ -167,7 +173,7 @@ public final class Commands {
 			}
 			case "lootcalc" -> lootCalc(args);
 			case "loottracker" -> lootTracker(a1, a2, a3);
-			case "prefire" -> prefire(a1, a2);
+			case "prefire" -> prefire(a1, a2, a3);
 			default -> defaultHelp();
 		}
 	}
@@ -179,9 +185,11 @@ public final class Commands {
 	 * prefire spot for a statue location (the Golem's current one, or the given spot id).
 	 *
 	 * @param a1 sub command or null
-	 * @param a2 optional spot id (left, middlefront, middlecenter, middlebehind, rightfront, rightbehind)
+	 * @param a2 optional spot id (left, middlefront, middlecenter, middlebehind, rightfront, rightbehind),
+	 *           or for {@code lock}: add / remove / list
+	 * @param a3 for {@code lock add/remove}: the item ID as typed (case kept), or null
 	 */
-	private static void prefire(String a1, String a2) {
+	private static void prefire(String a1, String a2, String a3) {
 		var spots = GolemData.INSTANCE.prefireSpots;
 		if (a1 == null || !PREFIRE.contains(a1)) {
 			prefireHelp();
@@ -241,9 +249,17 @@ public final class Commands {
 				Chat.prefixed("Saved prefire spot for &e" + name + "&6 at &e" + p.getX() + ", " + p.getY() + ", " + p.getZ() + "&6.");
 			}
 			case "lock" -> {
+				if (a2 != null) {
+					lockItems(a2, a3);
+					return;
+				}
 				if (PrefireRenderer.toggleAimLock()) {
-					Chat.prefixed("Aim lock &aarmed&6. Hold a Terminator and aim at the prefire angle (\"Aim OK\") to lock your mouse; "
-							+ "clicks still work. Releases 1s before the Golem spawns. Run again to disarm.");
+					Settings st = Settings.INSTANCE;
+					Chat.prefixed("Aim lock &aarmed&6. Hold a lock item and aim at the prefire angle (\"Aim OK\") to lock your mouse; "
+							+ "clicks still work. Releases " + TextUtil.fixed(st.aimlockrelease / 10.0, 1) + "s before the Golem spawns. Run again to disarm.");
+					if (st.aimlockitems.isEmpty()) {
+						Chat.prefixed("&cNo lock items yet.&6 Hold your bow and run &e/golemutils prefire lock add&6.");
+					}
 				} else {
 					Chat.prefixed("Aim lock &cdisarmed&6.");
 				}
@@ -275,6 +291,65 @@ public final class Commands {
 				Chat.prefixed("Saved prefire spot for &e" + name + "&6 at &e" + pos.getX() + ", " + pos.getY() + ", " + pos.getZ() + "&6.");
 			}
 			default -> prefireHelp();
+		}
+	}
+
+	/**
+	 * {@code /golemutils prefire lock add [id] | remove <id> | list}: edits the items that allow the
+	 * aim lock. {@code add} without an ID adds the held item's SkyBlock ID (or its Minecraft ID if it
+	 * has none).
+	 *
+	 * @param action add, remove or list (lowercase)
+	 * @param id     item ID as typed, or null
+	 */
+	private static void lockItems(String action, String id) {
+		Settings st = Settings.INSTANCE;
+		List<String> items = st.aimlockitems;
+		switch (action) {
+			case "list" -> {
+				if (items.isEmpty()) {
+					Chat.prefixed("No lock items. Hold an item and run &e/golemutils prefire lock add&6.");
+					return;
+				}
+				StringBuilder sb = new StringBuilder(Chat.START_SEPARATOR + "\n     &6&lAim Lock Items");
+				for (String i : items) sb.append("\n  &c• &e").append(i);
+				Chat.send(sb.append("\n").append(Chat.END_SEPARATOR).toString());
+			}
+			case "add" -> {
+				if (id == null) {
+					var player = Minecraft.getInstance().player;
+					var stack = player == null ? null : player.getMainHandItem();
+					id = PrefireRenderer.skyblockId(stack);
+					if (id == null) id = PrefireRenderer.minecraftId(stack);
+					if (id == null) {
+						Chat.prefixed("Hold the item you want to add, or type its ID: &e/golemutils prefire lock add <id>");
+						return;
+					}
+				}
+				for (String i : items) {
+					if (i.equalsIgnoreCase(id)) {
+						Chat.prefixed("&e" + id + "&6 is already a lock item.");
+						return;
+					}
+				}
+				items.add(id);
+				Settings.save();
+				Chat.prefixed("Added &e" + id + "&6 to the aim lock items.");
+			}
+			case "remove" -> {
+				if (id == null) {
+					Chat.prefixed("Usage: &e/golemutils prefire lock remove <id>&6 (tab completes).");
+					return;
+				}
+				String target = id;
+				if (items.removeIf(i -> i.equalsIgnoreCase(target))) {
+					Settings.save();
+					Chat.prefixed("Removed &e" + id + "&6 from the aim lock items.");
+				} else {
+					Chat.prefixed("&e" + id + "&6 is not a lock item.");
+				}
+			}
+			default -> possibleArgs(List.of("add", "remove", "list"));
 		}
 	}
 
@@ -345,7 +420,8 @@ public final class Commands {
 				Chat.suggest(" &c• &e/golemutils prefire clear [spot]\n   &7&o- Remove a prefire spot.\n", "/golemutils prefire clear", "&eClick to copy into chat."),
 				Chat.suggest(" &c• &e/golemutils prefire clearall\n   &7&o- Remove all prefire spots.\n", "/golemutils prefire clearall", "&eClick to copy into chat."),
 				Chat.suggest(" &c• &e/golemutils prefire list\n   &7&o- Show all saved prefire spots.\n", "/golemutils prefire list", "&eClick to copy into chat."),
-				Chat.suggest(" &c• &e/golemutils prefire lock\n   &7&o- Arm the mouse lock: locks while holding a Terminator on the prefire angle.\n", "/golemutils prefire lock", "&eClick to copy into chat."),
+				Chat.suggest(" &c• &e/golemutils prefire lock\n   &7&o- Arm the mouse lock: locks while holding a lock item on the prefire angle.\n", "/golemutils prefire lock", "&eClick to copy into chat."),
+				Chat.suggest(" &c• &e/golemutils prefire lock add [id] | remove <id> | list\n   &7&o- Edit the lock items (add with no ID = held item).\n", "/golemutils prefire lock add", "&eClick to copy into chat."),
 				Chat.suggest(" &c• &e/golemutils prefire auto\n   &7&o- Toggle the Auto prefire spot setting.\n", "/golemutils prefire auto", "&eClick to copy into chat."),
 				Chat.suggest(" &c• &e/golemutils prefire suggest [spot]\n   &7&o- Find prefire spots near the Golem spawn point (stand near the statue).\n", "/golemutils prefire suggest", "&eClick to copy into chat."),
 				Chat.suggest(" &c• &e/golemutils prefire mark [spot]\n   &7&o- Save the point you look at as the Golem spawn point (unmark removes it).\n", "/golemutils prefire mark", "&eClick to copy into chat."),

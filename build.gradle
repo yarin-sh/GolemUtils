@@ -3,8 +3,6 @@ plugins {
 }
 
 repositories {
-	// YetAnotherConfigLib (settings screen)
-	maven { url = 'https://maven.isxander.dev/releases' }
 	// Mod Menu (optional "Configure" button integration)
 	maven { url = 'https://maven.terraformersmc.com/releases' }
 }
@@ -14,7 +12,6 @@ dependencies {
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
-	implementation "dev.isxander:yet-another-config-lib:${project.yacl_version}"
 	compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 }
 

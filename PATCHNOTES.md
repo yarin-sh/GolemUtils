@@ -3,10 +3,16 @@
 GolemUtils for Minecraft 26.2 (Fabric).
 
 ## General
-- `/golemutils` opens the settings screen. It needs YACL; Mod Menu works too.
+- New settings screen: `/golemutils` (or Mod Menu) opens it.
+  - Dark panel with a category sidebar: General, HUD, Statue Text, Prefire Spots, Aim Helper, Aim Lock, Boss Bar, Loot Tracker, Tracker Lines, Alerts, Utilities, Dragon.
+  - Groups can be collapsed by clicking their header. Every setting shows its description.
+  - Search box at the top (Ctrl+F, or just start typing) searches every category.
+  - Switches, sliders, selectors (left click next, right click back), hex color fields and Move / Test buttons.
+  - Changes apply right away and are saved when you close it with ESC.
+  - YACL is no longer needed. Your old settings carry over.
 
 ## New: Prefire
-Everything is under `/golemutils prefire`, and the settings are in **World → Prefire**.
+Everything is under `/golemutils prefire`, and the settings are in **Prefire Spots** and **Aim Helper**.
 
 ### Prefire spots
 - `/golemutils prefire set [spot]` saves the block you stand on as the prefire spot for a statue. Without a spot name it uses the Golem's current location.
@@ -38,15 +44,21 @@ Everything is under `/golemutils prefire`, and the settings are in **World → P
 - "(lands early)" warns when arrows fired now would land before the Golem spawns.
 
 ### Aim lock
-- `/golemutils prefire lock` arms the lock. It locks your mouse only once you're holding a **Terminator** and aiming at the prefire angle. Left and right click still work.
-- It releases 1s before the Golem spawns, when you switch items, or when your angle drifts more than 1°. Run the command again to disarm.
+- Turn it on in **Aim Lock** or with `/golemutils prefire lock`. It locks your mouse only once you're holding one of your **lock items** and aiming at the prefire angle. Left and right click still work.
+- No item is built in, you add them yourself:
+  - In the settings: **Aim Lock → Items**. Type an ID and press Add, or click **Add held** while holding the item.
+  - Or with commands: `/golemutils prefire lock add [id]` (no ID = the item you're holding), `lock remove <id>`, `lock list`.
+  - IDs are the SkyBlock ID (e.g. `TERMINATOR`) or a Minecraft ID (e.g. `minecraft:bow`). Case doesn't matter.
+- **Unlock before spawn** sets how long before the Golem spawns the lock lets go so you can move (0–10s, default 1.0s).
+- It also releases when you switch items or your angle drifts more than 1°. The on/off setting is now saved between restarts.
 - ⚠ It changes your mouse input. Use it at your own risk.
 
 ## New: Golem spawn alert
-- **Sound & Titles → Before Spawn**: an alert a set number of seconds before the Golem spawns (default 10).
+- **Alerts → Before Spawn**: an alert a set number of seconds before the Golem spawns (default 10).
 - The chat message, title and sound can each be turned on or off. The sound has its own volume and a test button.
 
 ## Fixes
+- **Epic and Legendary Golem pet drops** weren't counted in the loot tracker. Fixed.
 - **Golem and Dragon fight time / DPS** saying "spawn time unknown":
   - Chat messages sent as several lines at once are now read correctly.
   - If the spawn message is still missed, the timer starts when the Golem's name tag or the Dragon appears. This only applies to fresh spawns, so joining a lobby mid-fight still says unknown instead of showing a wrong time.

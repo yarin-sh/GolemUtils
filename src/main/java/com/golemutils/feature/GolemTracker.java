@@ -1257,8 +1257,14 @@ public final class GolemTracker {
 		}
 		GolemData.LootTracker t = data();
 		String player = Minecraft.getInstance().player != null ? Minecraft.getInstance().player.getName().getString() : "";
-		for (ArmorStand stand : armorStands()) {
-			String name = nameOf(stand);
+		var level = Minecraft.getInstance().level;
+		if (level == null) return;
+		// Any named entity (Hypixel uses armor stands for drop name tags; item entities are checked too).
+		for (Entity e : level.entitiesForRendering()) {
+			if (!e.hasCustomName() || e instanceof net.minecraft.world.entity.player.Player) continue;
+			// toLegacy puts "§r" before every colored piece; drop it so multi-color names like
+			// "§7[Lvl 1] §5Golem" match.
+			String name = nameOf(e).replace("§r", "");
 			if (!gEndStoneRose && name.contains("§9End Stone Rose")) {
 				gEndStoneRose = true;
 				t.endstoneRose++;
