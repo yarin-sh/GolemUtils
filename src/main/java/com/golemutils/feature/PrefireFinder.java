@@ -17,6 +17,10 @@ import java.util.List;
  * Candidates are ranked by how close they are to the preferred distance setting, then by height
  * difference and by how much floor surrounds them.
  *
+ * <p>With "Aim for all 3 Terminator arrows" on, spots are also ranked by whether the two side
+ * arrows (turned by the side arrow angle) land inside the Golem's hitbox, and their arcs must be
+ * clear too. The hitbox is assumed to be an iron golem's (1.4 blocks wide); that is not confirmed.
+ *
  * <p>This only looks at blocks the client has loaded; it knows nothing about other players.
  */
 public final class PrefireFinder {
@@ -32,6 +36,10 @@ public final class PrefireFinder {
 	private static final double MIN_DISTANCE = 3.0;
 	/** Blocks this close to the spawn point (the statue) don't block arrows in the check. */
 	public static final double IGNORE_RADIUS = 2.5;
+	/** Assumed Golem hitbox half width (iron golem: 1.4 / 2) minus a small safety margin. */
+	public static final double SIDE_HIT_MAX = 0.6;
+	/** Score penalty per block the side arrows land outside {@link #SIDE_HIT_MAX}. */
+	private static final double SIDE_MISS_PENALTY = 6.0;
 
 	/**
 	 * One suggested spot.
@@ -40,8 +48,19 @@ public final class PrefireFinder {
 	 * @param distance horizontal distance to the spawn point
 	 * @param score    ranking score (lower is better)
 	 * @param aim      where to look from there
+	 * @param allThree true if the side arrows should hit too (only when 3-arrow mode is on)
 	 */
-	public record Candidate(BlockPos feet, double distance, double score, ArrowSolver.Aim aim) {}
+	public record Candidate(BlockPos feet, double distance, double score, ArrowSolver.Aim aim, boolean allThree) {}
+
+	/**
+	 * The furthest horizontal distance from which the side arrows still land inside the hitbox.
+	 *
+	 * @return distance in blocks (very large if the side angle is 0)
+	 */
+	public static double allThreeRange() {
+		double sin = Math.sin(Math.toRadians(ArrowSolver.spreadDegrees()));
+		return sin <= 1.0E-6 ? 1000 : SIDE_HIT_MAX / sin;
+	}
 
 	/**
 	 * Finds the best prefire spots around a Golem spawn point.
@@ -77,7 +96,11 @@ public final class PrefireFinder {
 	 * @return up to maxResults candidates, best first (empty if none were found)
 	 */
 	public static List<Candidate> find(ClientLevel level, Vec3 target, int maxResults) {
+		boolean three = Settings.INSTANCE.prefirethreearrows;
+		double sideRange = allThreeRange();
 		int preferred = Settings.INSTANCE.prefiresuggestdistance;
+		// Don't aim for a distance the side arrows can't hit from.
+		if (three) preferred = (int) Math.max(MIN_DISTANCE, Math.min(preferred, Math.floor(sideRange)));
 		double minDist = Math.max(MIN_DISTANCE, preferred - 4);
 		int radius = preferred + 6;
 		int cx = (int) Math.floor(target.x), cz = (int) Math.floor(target.z);
@@ -99,6 +122,7 @@ public final class PrefireFinder {
 					double score = Math.abs(horizontal - preferred)
 							+ heightDiff * 0.3
 							+ (4 - floorNeighbours(level, pos)) * 1.5;
+						if (three) score += Math.max(0, ArrowSolver.sideOffset(horizontal) - SIDE_HIT_MAX) * SIDE_MISS_PENALTY;
 					all.add(new Spot(pos.immutable(), horizontal, score));
 				}
 			}
@@ -121,7 +145,17 @@ public final class PrefireFinder {
 			Vec3 eye = new Vec3(c.feet().getX() + 0.5, c.feet().getY() + EYE, c.feet().getZ() + 0.5);
 			ArrowSolver.Aim aim = ArrowSolver.solve(eye, target);
 			if (aim == null || !ArrowSolver.pathClear(level, aim.path(), target, IGNORE_RADIUS)) continue;
-			picked.add(new Candidate(c.feet(), c.distance(), c.score(), aim));
+			boolean allThree = false;
+			if (three) {
+				double side = ArrowSolver.spreadDegrees();
+				// A blocked side arc is skipped only while the side arrows would hit; otherwise it doesn't matter.
+				boolean sidesHit = ArrowSolver.sideOffset(c.distance()) <= SIDE_HIT_MAX;
+				boolean sidesClear = ArrowSolver.pathClear(level, ArrowSolver.sidePath(aim.path(), side), target, IGNORE_RADIUS)
+						&& ArrowSolver.pathClear(level, ArrowSolver.sidePath(aim.path(), -side), target, IGNORE_RADIUS);
+				if (sidesHit && !sidesClear) continue;
+				allThree = sidesHit;
+			}
+			picked.add(new Candidate(c.feet(), c.distance(), c.score(), aim, allThree));
 		}
 		return picked;
 	}

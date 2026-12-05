@@ -1,4 +1,4 @@
-# GolemUtils 3.1.6-fabric — Patch Notes
+# GolemUtils 1.0.0 — Patch Notes
 
 GolemUtils for Minecraft 26.2 (Fabric).
 
@@ -10,6 +10,15 @@ GolemUtils for Minecraft 26.2 (Fabric).
   - Switches, sliders, selectors (left click next, right click back), hex color fields and Move / Test buttons.
   - Changes apply right away and are saved when you close it with ESC.
   - YACL is no longer needed. Your old settings carry over.
+- New purple look: settings screen, Edit HUD screen, chat prefix and chat separators use the GolemUtils colors (#6a329f, #601f9e, #522081).
+- `/gu` works as a short alias for `/golemutils`, e.g. `/gu prefire suggest`.
+- New **Edit HUD** screen: `/golemutils move`, the **Edit HUD** button at the top of the settings, or any **Move** button in the settings.
+  - Shows every HUD text at once (with example text when it isn't showing right now).
+  - Drag to move. Drag the corner handle or scroll over a text to resize. Right-click resets the size.
+  - Click the eye button at a text's top-right corner to hide or show it. Hidden texts stay greyed out in the editor.
+  - Snaps to the middle of the screen, and the arrow keys nudge the last clicked text by one pixel.
+  - **Save** (or ESC) keeps the changes. **Discard** puts everything back the way it was when you opened it.
+  - `/golemutils move <element>` is gone; `move` always opens this screen.
 
 ## New: Prefire
 Everything is under `/golemutils prefire`, and the settings are in **Prefire Spots** and **Aim Helper**.
@@ -52,6 +61,21 @@ Everything is under `/golemutils prefire`, and the settings are in **Prefire Spo
 - **Unlock before spawn** sets how long before the Golem spawns the lock lets go so you can move (0–10s, default 1.0s).
 - It also releases when you switch items or your angle drifts more than 1°. The on/off setting is now saved between restarts.
 - ⚠ It changes your mouse input. Use it at your own risk.
+
+### Arrow calibration
+- `/golemutils prefire calibrate` starts recording your own arrows. Stand still and shoot high arcs at open, flat ground, and let the arrows land and rest.
+- After each shot, chat shows the launch speed, the angle of each arrow compared to your aim (the Terminator's 3-arrow spread), and how far it landed from the prediction.
+- Run it again to stop and see a summary with an **[Apply]** button that sets the arrow speed for you. 3+ landings use where the arrows actually landed (more reliable); otherwise the launch speed is used.
+- `calibrate status` shows the summary again, `calibrate apply` applies it, `calibrate reset` clears the shots.
+- Read-only: it only watches arrows your client already sees.
+- **[Apply]** also sets the **Side arrow angle** when shots with 3 arrows were measured.
+
+### All 3 Terminator arrows
+- New settings in **Prefire Spots → Finding Spots**: **Aim for all 3 Terminator arrows** (on by default) and **Side arrow angle** (default 5.5°, measured).
+- The side arrows land further sideways the further you stand from the spawn. With this on, suggested and auto spots favour distances where all 3 arrows land inside the Golem's hitbox (about 6 blocks or closer at 5.5°), and the side arcs must be clear of blocks too.
+- Suggestions in chat say "all 3 arrows hit" or "side arrows miss".
+- The two side arcs are drawn next to the main arc (dimmer).
+- The Golem's hitbox is assumed to be an iron golem's (1.4 blocks wide); that isn't confirmed.
 
 ## New: Golem spawn alert
 - **Alerts → Before Spawn**: an alert a set number of seconds before the Golem spawns (default 10).

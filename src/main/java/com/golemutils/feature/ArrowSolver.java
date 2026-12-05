@@ -199,6 +199,43 @@ public final class ArrowSolver {
 	}
 
 	/**
+	 * @return the side arrow angle from the settings, in degrees
+	 */
+	public static double spreadDegrees() {
+		return Settings.INSTANCE.prefirespread / 10.0;
+	}
+
+	/**
+	 * Predicts a side arrow's path: the same arc turned around the vertical line through the launch
+	 * point (a side arrow has the same pitch and speed, only a different yaw).
+	 *
+	 * @param path    the middle arrow's path (first point = launch point)
+	 * @param degrees yaw offset of the side arrow
+	 * @return the side arrow's path
+	 */
+	public static List<Vec3> sidePath(List<Vec3> path, double degrees) {
+		if (path.isEmpty()) return path;
+		Vec3 o = path.get(0);
+		double rad = Math.toRadians(degrees), cos = Math.cos(rad), sin = Math.sin(rad);
+		List<Vec3> out = new ArrayList<>(path.size());
+		for (Vec3 p : path) {
+			double dx = p.x - o.x, dz = p.z - o.z;
+			out.add(new Vec3(o.x + dx * cos - dz * sin, p.y, o.z + dx * sin + dz * cos));
+		}
+		return out;
+	}
+
+	/**
+	 * How far sideways the side arrows land from the middle one at a horizontal distance.
+	 *
+	 * @param horizontal horizontal distance from launch to target
+	 * @return sideways offset in blocks
+	 */
+	public static double sideOffset(double horizontal) {
+		return horizontal * Math.sin(Math.toRadians(spreadDegrees()));
+	}
+
+	/**
 	 * Checks that no block is in the way of the predicted path. Blocks within {@code ignoreRadius}
 	 * of the target (e.g. the statue the Golem rises from) don't count.
 	 *

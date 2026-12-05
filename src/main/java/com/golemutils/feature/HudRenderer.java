@@ -41,56 +41,134 @@ public final class HudRenderer {
 	}
 
 	/**
-	 * Whether a HUD element is currently being moved (it is then always shown).
+	 * Whether the HUD texts are being edited (it is then always drawn / updated).
 	 *
 	 * @param element element id
-	 * @return true if the move screen for this element is open
+	 * @return true if the Edit HUD screen is open
 	 */
 	private static boolean moving(String element) {
-		return Minecraft.getInstance().gui.screen() instanceof MoveScreen m && m.element().equals(element);
+		return Minecraft.getInstance().gui.screen() instanceof HudEditScreen;
 	}
 
-	/** Draws the six movable texts. */
-	private static void renderTexts(GuiGraphicsExtractor g, Minecraft mc) {
-		Settings s = Settings.INSTANCE;
-		GolemData d = GolemData.INSTANCE;
-		boolean on = s.overall && GolemTracker.active();
-		int stage = GolemTracker.stage;
-		long now = System.currentTimeMillis();
+	/** Reads a boolean setting. */
+	@FunctionalInterface
+	public interface BoolGet { boolean get(Settings s); }
 
-		// Location
-		if (moving("location") || (on && s.glocation)) {
-			draw(g, mc.font, "Loc: " + GolemTracker.loc, d.golemLocation, s.locationa, s.locations,
-					color(s.colorforalltoggle, s.locationc));
+	/** Writes a boolean setting. */
+	@FunctionalInterface
+	public interface BoolSet { void set(Settings s, boolean v); }
+
+	/** Reads an int setting. */
+	@FunctionalInterface
+	public interface IntGet { int get(Settings s); }
+
+	/** Writes an int setting. */
+	@FunctionalInterface
+	public interface IntSet { void set(Settings s, int v); }
+
+	/**
+	 * A movable HUD text and the settings that control it.
+	 *
+	 * @param id         element id (same ids as {@code /golemutils move})
+	 * @param label      display name
+	 * @param pos        returns the saved position (from {@link GolemData})
+	 * @param visible    reads the "show" setting
+	 * @param setVisible writes the "show" setting
+	 * @param size       reads the text size (10 = normal)
+	 * @param setSize    writes the text size
+	 * @param align      reads the alignment (0 Left, 1 Right, 2 Center)
+	 * @param color      reads the text color (shared color already applied)
+	 * @param live       true when the element would show right now (besides its "show" setting)
+	 * @param text       the current text
+	 * @param sample     example text for the editor when the element isn't live
+	 */
+	public record Element(String id, String label, java.util.function.Supplier<GolemData.Pos> pos,
+			BoolGet visible, BoolSet setVisible, IntGet size, IntSet setSize, IntGet align, IntGet color,
+			java.util.function.BooleanSupplier live, java.util.function.Supplier<String> text, String sample) {
+		/** Smallest and largest text size (same range as the settings sliders). */
+		public static final int MIN_SIZE = 3, MAX_SIZE = 50;
+
+		/**
+		 * @param preview true in the editor: use the sample text when the element isn't live
+		 * @return the text to draw
+		 */
+		public String textFor(boolean preview) {
+			return preview && !live.getAsBoolean() ? sample : text.get();
 		}
-		// Stage
-		if (moving("stage") || (on && s.gstage)) {
-			draw(g, mc.font, "Stage: " + GolemTracker.stageText(), d.golemStage, s.stagea, s.stages,
-					color(s.colorforalltoggle, s.stagec));
+	}
+
+	/** All movable HUD texts, in drawing order. */
+	public static final List<Element> ELEMENTS = List.of(
+			new Element("location", "Location", () -> GolemData.INSTANCE.golemLocation,
+					s -> s.glocation, (s, v) -> s.glocation = v, s -> s.locations, (s, v) -> s.locations = v,
+					s -> s.locationa, s -> color(s.colorforalltoggle, s.locationc),
+					() -> true, () -> "Loc: " + GolemTracker.loc, "Loc: Location"),
+			new Element("stage", "Stage", () -> GolemData.INSTANCE.golemStage,
+					s -> s.gstage, (s, v) -> s.gstage = v, s -> s.stages, (s, v) -> s.stages = v,
+					s -> s.stagea, s -> color(s.colorforalltoggle, s.stagec),
+					() -> true, () -> "Stage: " + GolemTracker.stageText(), "Stage: 4"),
+			new Element("sinces4", "Since Stage 4", () -> GolemData.INSTANCE.golemSinceS4,
+					s -> s.timesinces4, (s, v) -> s.timesinces4 = v, s -> s.timesinces4s, (s, v) -> s.timesinces4s = v,
+					s -> s.timesinces4a, s -> color(s.colorforalltoggle, s.timesinces4c),
+					() -> GolemTracker.stage == 4, HudRenderer::sinceS4Text, "Since S4: 2m 30s"),
+			new Element("golemcountdown", "Golem Countdown", () -> GolemData.INSTANCE.golemCountdown,
+					s -> s.gcountdown, (s, v) -> s.gcountdown = v, s -> s.gcountdowns, (s, v) -> s.gcountdowns = v,
+					s -> s.gcountdowna, s -> color(s.colorforalltoggle, s.gcountdownc),
+					() -> GolemTracker.gCountdownToggle && GolemTracker.stage == 5,
+					() -> "Golem: " + countdown((GolemTracker.gCountdownStart - System.currentTimeMillis()) / 1000.0 + 20) + "s",
+					"Golem: 12.5s"),
+			new Element("golemloottracker", "Loot Tracker", () -> GolemData.INSTANCE.lootTracker,
+					s -> s.gloottracker, (s, v) -> s.gloottracker = v, s -> s.gloottrackers, (s, v) -> s.gloottrackers = v,
+					s -> s.gloottrackera, s -> color(s.gloottrackercall, s.gloottrackerc),
+					() -> true, () -> String.join("\n", lootTrackerText), "&lGolem Stats"),
+			new Element("dragoncountdown", "Dragon Countdown", () -> GolemData.INSTANCE.dragonCountdown,
+					s -> s.dcountdown, (s, v) -> s.dcountdown = v, s -> s.dcountdowns, (s, v) -> s.dcountdowns = v,
+					s -> s.dcountdowna, s -> color(s.dcountdowncall, s.dcountdownc),
+					() -> GolemTracker.dCountdownToggle,
+					() -> "Dragon: " + countdown((GolemTracker.dCountdownStart - System.currentTimeMillis()) / 1000.0 + 9) + "s",
+					"Dragon: 7.0s"));
+
+	/**
+	 * @return the "Since S4" timer text
+	 */
+	private static String sinceS4Text() {
+		double diff = (System.currentTimeMillis() - GolemTracker.timeSinceS4Start) / 1000.0;
+		return "Since S4: " + (long) Math.floor(diff / 60 % 60) + "m " + (long) Math.floor(diff % 60) + "s";
+	}
+
+	/** Draws the movable texts (the Edit HUD screen draws them itself while it is open). */
+	private static void renderTexts(GuiGraphicsExtractor g, Minecraft mc) {
+		if (mc.gui.screen() instanceof HudEditScreen) return;
+		Settings s = Settings.INSTANCE;
+		boolean on = s.overall && GolemTracker.active();
+		for (Element e : ELEMENTS) {
+			if (moving(e.id()) || (on && e.visible().get(s) && e.live().getAsBoolean())) {
+				draw(g, mc.font, e.text().get(), e.pos().get(), e.align().get(s), e.size().get(s), e.color().get(s));
+			}
 		}
-		// Since stage 4 (only shown during stage 4)
-		if (moving("sinces4") || (on && s.timesinces4 && stage == 4)) {
-			double diff = (now - GolemTracker.timeSinceS4Start) / 1000.0;
-			draw(g, mc.font, "Since S4: " + (long) Math.floor(diff / 60 % 60) + "m " + (long) Math.floor(diff % 60) + "s",
-					d.golemSinceS4, s.timesinces4a, s.timesinces4s, color(s.colorforalltoggle, s.timesinces4c));
-		}
-		// Golem countdown (only during stage 5)
-		if (moving("golemcountdown") || (on && s.gcountdown && GolemTracker.gCountdownToggle && stage == 5)) {
-			double time = (GolemTracker.gCountdownStart - now) / 1000.0 + 20;
-			draw(g, mc.font, "Golem: " + countdown(time) + "s", d.golemCountdown, s.gcountdowna, s.gcountdowns,
-					color(s.colorforalltoggle, s.gcountdownc));
-		}
-		// Loot tracker
-		if (moving("golemloottracker") || (on && s.gloottracker)) {
-			draw(g, mc.font, String.join("\n", lootTrackerText), d.lootTracker, s.gloottrackera, s.gloottrackers,
-					color(s.gloottrackercall, s.gloottrackerc));
-		}
-		// Dragon countdown
-		if (moving("dragoncountdown") || (on && s.dcountdown && GolemTracker.dCountdownToggle)) {
-			double time = (GolemTracker.dCountdownStart - now) / 1000.0 + 9;
-			draw(g, mc.font, "Dragon: " + countdown(time) + "s", d.dragonCountdown, s.dcountdowna, s.dcountdowns,
-					color(s.dcountdowncall, s.dcountdownc));
-		}
+	}
+
+	/**
+	 * Measures a HUD text as {@link #draw} would draw it.
+	 *
+	 * @param font  font
+	 * @param text  text with '&amp;' codes and '\n' line breaks
+	 * @param pos   saved position
+	 * @param align 0 Left, 1 Right, 2 Center
+	 * @param size  size setting (10 = normal)
+	 * @return {left, top, right, bottom} in GUI pixels
+	 */
+	public static float[] bounds(Font font, String text, GolemData.Pos pos, int align, int size) {
+		float scale = size / 10f;
+		String[] lines = TextUtil.color(text).split("\n");
+		float w = 0;
+		for (String l : lines) w = Math.max(w, font.width(l) * scale);
+		float left = switch (align) {
+			case 1 -> pos.x - w;
+			case 2 -> pos.x - w / 2f;
+			default -> pos.x;
+		};
+		return new float[]{left, pos.y, left + w, pos.y + lines.length * font.lineHeight * scale};
 	}
 
 	/**

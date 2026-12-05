@@ -1,8 +1,9 @@
 package com.golemutils.config;
 
 import com.golemutils.feature.GolemTracker;
-import com.golemutils.feature.MoveScreen;
+import com.golemutils.feature.HudEditScreen;
 import com.golemutils.feature.PrefireRenderer;
+import com.golemutils.util.Palette;
 import com.golemutils.util.TextUtil;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -44,10 +45,13 @@ public final class ConfigScreen extends Screen {
 	private static final int ROW = 0xFF1C1C24;
 	private static final int ROW_HOVER = 0xFF23232D;
 	private static final int BORDER = 0xFF2C2C38;
-	private static final int ACCENT = 0xFFFFAA00;
+	/** Brand color for fills (bars, buttons, focus borders). */
+	private static final int ACCENT = Palette.PRIMARY;
+	/** Brand tint for text on the dark panel (the brand color itself is too dark to read there). */
+	private static final int ACCENT_TEXT = Palette.LIGHT;
 	private static final int TEXT = 0xFFEDEDF2;
 	private static final int DIM = 0xFF8C8C99;
-	private static final int ON = 0xFF4CC36A;
+	private static final int ON = Palette.PRIMARY;
 	private static final int OFF = 0xFF3C3C48;
 	private static final int FIELD = 0xFF0E0E13;
 	private static final int BUTTON = 0xFF2A2A34;
@@ -230,18 +234,18 @@ public final class ConfigScreen extends Screen {
 	}
 
 	/**
-	 * Adds a "Move" button that opens the HUD move screen and returns here afterwards.
+	 * Adds a "Move" button that opens the Edit HUD screen and returns here afterwards.
 	 *
 	 * @param map     button map
 	 * @param key     "Category/Group"
-	 * @param element HUD element id for {@link MoveScreen}
+	 * @param element HUD element id (kept so each group names its own text)
 	 * @param what    what is moved, for the label
 	 */
 	private static void move(Map<String, List<Action>> map, String key, String element, String what) {
 		map.computeIfAbsent(key, k -> new ArrayList<>()).add(new Action("Position", "Drag the " + what + " to where you want it",
 				"Move", s -> {
 					Settings.save();
-					Minecraft.getInstance().gui.setScreen(new MoveScreen(element, s));
+					Minecraft.getInstance().gui.setScreen(new HudEditScreen(s));
 				}));
 	}
 
@@ -304,7 +308,7 @@ public final class ConfigScreen extends Screen {
 		g.fill(px, py, px + pw, py + HEADER_H, HEADER);
 		g.fill(px, py + HEADER_H - 1, px + pw, py + HEADER_H, BORDER);
 		g.fill(px, py, px + pw, py + 1, ACCENT);
-		g.text(font, "GolemUtils", px + 10, py + 9, ACCENT, false);
+		g.text(font, "GolemUtils", px + 10, py + 9, ACCENT_TEXT, false);
 		g.text(font, version, px + 10 + font.width("GolemUtils") + 6, py + 9, DIM, false);
 		int sw = Math.min(160, pw / 3);
 		search.setBounds(px + pw - 8 - sw, py + 6, sw, 14);
@@ -312,6 +316,18 @@ public final class ConfigScreen extends Screen {
 		addHot(search.x, search.y, search.x + search.w, search.y + search.h, false, b -> {
 			if (b == 1) search.set("");
 			focus(search);
+		});
+
+		// "Edit HUD" button left of the search box.
+		String label = "Edit HUD";
+		int bw = font.width(label) + 14, bx2 = search.x - 6, bx1 = bx2 - bw, by1 = py + 6, by2 = py + 20;
+		boolean h = inside(mx, my, bx1, by1, bx2, by2);
+		roundRect(g, bx1, by1, bx2, by2, h ? Palette.SECONDARY : ACCENT);
+		g.centeredText(font, label, (bx1 + bx2) / 2, by1 + 3, WHITE);
+		addHot(bx1, by1, bx2, by2, false, b -> {
+			focus(null);
+			Settings.save();
+			Minecraft.getInstance().gui.setScreen(new HudEditScreen(this));
 		});
 	}
 
@@ -337,8 +353,8 @@ public final class ConfigScreen extends Screen {
 			boolean sel = !searching && i == selected;
 			boolean hover = mx >= px && mx < px + SIDEBAR_W - 1 && my >= y && my < y + CAT_H && my >= top && my < bottom;
 			if (sel) {
-				g.fill(px + 4, y, px + SIDEBAR_W - 5, y + CAT_H - 2, ROW_HOVER);
-				g.fill(px + 4, y, px + 6, y + CAT_H - 2, ACCENT);
+				g.fill(px + 4, y, px + SIDEBAR_W - 5, y + CAT_H - 2, 0x80522081);
+				g.fill(px + 4, y, px + 6, y + CAT_H - 2, ACCENT_TEXT);
 			} else if (hover) {
 				g.fill(px + 4, y, px + SIDEBAR_W - 5, y + CAT_H - 2, ROW);
 			}
@@ -409,7 +425,7 @@ public final class ConfigScreen extends Screen {
 		boolean collapsed = collapsible && COLLAPSED.contains(e.key);
 		boolean hover = collapsible && inside(mx, my, cx, y, cx + cw, y + GROUP_H) && my >= cy && my < cy + ch;
 		String label = (collapsible ? (collapsed ? "▸ " : "▾ ") : "") + e.header;
-		int color = hover ? 0xFFFFC94D : ACCENT;
+		int color = hover ? Palette.LIGHT_HOVER : ACCENT_TEXT;
 		g.text(font, label, cx + 4, y + 8, color, false);
 		int lineX = cx + 4 + font.width(label) + 6;
 		g.fill(lineX, y + 12, cx + cw - 8, y + 13, BORDER);
@@ -496,7 +512,7 @@ public final class ConfigScreen extends Screen {
 			boolean sh = active || inside(mx, my, trackX - 3, ccy - 7, right + 3, ccy + 7);
 			roundRect(g, fillX - 2, ccy - 5, fillX + 3, ccy + 6, sh ? WHITE : 0xFFD0D0D8);
 			String value = (o.tenths() ? TextUtil.fixed(v / 10.0, 1) : String.valueOf(v)) + o.suffix();
-			g.text(font, value, trackX - 8 - font.width(value), ccy - 4, active ? ACCENT : TEXT, false);
+			g.text(font, value, trackX - 8 - font.width(value), ccy - 4, active ? ACCENT_TEXT : TEXT, false);
 			addHot(trackX - 3, ccy - 7, right + 3, ccy + 7, true, b -> {
 				dragging = new SliderDrag(f, o, trackX, trackW);
 				applySlider(lastClickX);
@@ -1030,7 +1046,7 @@ public final class ConfigScreen extends Screen {
 			g.text(font, shown, x + 4, ty, TEXT, false);
 			if (focus && (System.currentTimeMillis() / 500) % 2 == 0) {
 				int caret = x + 4 + font.width(shown);
-				g.fill(caret, ty - 1, caret + 1, ty + 9, ACCENT);
+				g.fill(caret, ty - 1, caret + 1, ty + 9, ACCENT_TEXT);
 			}
 		}
 

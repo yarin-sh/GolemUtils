@@ -3,9 +3,10 @@ package com.golemutils.command;
 import com.golemutils.config.ConfigScreen;
 import com.golemutils.config.Settings;
 import com.golemutils.data.GolemData;
+import com.golemutils.feature.ArrowCalibrator;
 import com.golemutils.feature.GolemTracker;
 import com.golemutils.feature.HudRenderer;
-import com.golemutils.feature.MoveScreen;
+import com.golemutils.feature.HudEditScreen;
 import com.golemutils.feature.PrefireFinder;
 import com.golemutils.feature.PrefireRenderer;
 import com.golemutils.feature.SpawnRecorder;
@@ -36,9 +37,11 @@ import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal;
 public final class Commands {
 	private Commands() {}
 
+	/** Splits command arguments on whitespace. */
+	private static final String SPACES = "\\s+";
+
 	private static final List<String> HELP = List.of("move", "lootcalc", "loottracker", "prefire", "settings", "help");
-	private static final List<String> PREFIRE = List.of("set", "clear", "clearall", "list", "suggest", "next", "accept", "cancel", "mark", "unmark", "auto", "lock");
-	private static final List<String> MOVE = List.of("location", "stage", "golemcountdown", "sinces4", "golemloottracker", "dragoncountdown");
+	private static final List<String> PREFIRE = List.of("set", "clear", "clearall", "list", "suggest", "next", "accept", "cancel", "mark", "unmark", "auto", "lock", "calibrate");
 	private static final List<String> LOOTTRACKER = List.of("stats", "history", "add", "set", "reset", "help");
 	private static final List<String> HISTORY = List.of("damage", "dps", "position", "sinces4time", "delaytime", "fighttime", "epicgolempet", "legendarygolempet", "tierboostcore");
 	private static final List<String> ADDSET = List.of("kills", "lasthits", "position", "zealots", "runecraftingxp", "bits", "endstonerose", "enchantedendstone", "crystalfragment", "epicgolempet", "legendarygolempet", "tierboostcore");
@@ -61,17 +64,20 @@ public final class Commands {
 			return b.buildFuture();
 		};
 
-		dispatcher.register(literal("golemutils")
-				.executes(ctx -> {
-					run(new String[0]);
-					return 1;
-				})
-				.then(argument("args", StringArgumentType.greedyString())
-						.suggests(suggestions)
-						.executes(ctx -> {
-							run(StringArgumentType.getString(ctx, "args").trim().split("\\s+"));
-							return 1;
-						})));
+		// "/gu" is a short alias with the same arguments.
+		for (String name : List.of("golemutils", "gu")) {
+			dispatcher.register(literal(name)
+					.executes(ctx -> {
+						run(new String[0]);
+						return 1;
+					})
+					.then(argument("args", StringArgumentType.greedyString())
+							.suggests(suggestions)
+							.executes(ctx -> {
+								run(StringArgumentType.getString(ctx, "args").trim().split(SPACES));
+								return 1;
+							})));
+		}
 
 		dispatcher.register(literal("cstage4test").executes(ctx -> { GolemTracker.stage4Sound(); return 1; }));
 		dispatcher.register(literal("cstage5test").executes(ctx -> { GolemTracker.stage5Sound(); return 1; }));
@@ -90,7 +96,6 @@ public final class Commands {
 		String a0 = args[0].toLowerCase();
 		if (args.length == 2) {
 			return switch (a0) {
-				case "move" -> MOVE;
 				case "lootcalc" -> List.of("help");
 				case "loottracker" -> LOOTTRACKER;
 				case "prefire" -> PREFIRE;
@@ -99,6 +104,9 @@ public final class Commands {
 		}
 		if (args.length == 3 && a0.equals("prefire") && List.of("set", "clear", "suggest", "mark", "unmark").contains(args[1].toLowerCase())) {
 			return List.of(GolemTracker.SPOT_IDS);
+		}
+		if (args.length == 3 && a0.equals("prefire") && args[1].equalsIgnoreCase("calibrate")) {
+			return List.of("apply", "reset", "status");
 		}
 		if (args.length == 3 && a0.equals("prefire") && args[1].equalsIgnoreCase("lock")) {
 			return List.of("add", "remove", "list");
@@ -127,26 +135,6 @@ public final class Commands {
 	}
 
 	/**
-	 * Opens the movement screen for one HUD element.
-	 *
-	 * @param element element id, one of {@link #MOVE}
-	 */
-	public static void openMove(String element) {
-		String label = switch (element) {
-			case "location" -> "Location";
-			case "stage" -> "Stage";
-			case "golemcountdown" -> "Golem Countdown";
-			case "sinces4" -> "Since Stage 4";
-			case "golemloottracker" -> "Golem Loot Tracker";
-			default -> "Dragon Countdown";
-		};
-		Chat.prefixed("Click Anywhere in Screen to Move the Location of the \"" + label + "\".");
-		Chat.prefixed("Press ESC to exit.");
-		Screen parent = Minecraft.getInstance().gui.screen();
-		Scheduler.runLater(0, () -> Minecraft.getInstance().gui.setScreen(new MoveScreen(element, parent)));
-	}
-
-	/**
 	 * Executes {@code /golemutils} with the given arguments.
 	 *
 	 * @param args the arguments (may be empty)
@@ -161,16 +149,16 @@ public final class Commands {
 			openScreen(() -> ConfigScreen.create(null));
 			return;
 		}
+		if (a0.equals("move")) {
+			openScreen(() -> new HudEditScreen(null));
+			return;
+		}
 		if (!Settings.INSTANCE.overall) {
 			Chat.send(Chat.join(Chat.PREFIX + " You disabled GolemUtils, turn it on in the Settings (turn on Overall) ",
 					Chat.runCommand("&6[Settings]", "/golemutils", "&eClick to run command")));
 			return;
 		}
 		switch (a0) {
-			case "move" -> {
-				if (a1 != null && MOVE.contains(a1)) openMove(a1);
-				else possibleArgs(MOVE);
-			}
 			case "lootcalc" -> lootCalc(args);
 			case "loottracker" -> lootTracker(a1, a2, a3);
 			case "prefire" -> prefire(a1, a2, a3);
@@ -264,6 +252,7 @@ public final class Commands {
 					Chat.prefixed("Aim lock &cdisarmed&6.");
 				}
 			}
+			case "calibrate" -> calibrate(a2);
 			case "auto" -> {
 				Settings st = Settings.INSTANCE;
 				st.prefireauto = !st.prefireauto;
@@ -291,6 +280,35 @@ public final class Commands {
 				Chat.prefixed("Saved prefire spot for &e" + name + "&6 at &e" + pos.getX() + ", " + pos.getY() + ", " + pos.getZ() + "&6.");
 			}
 			default -> prefireHelp();
+		}
+	}
+
+	/**
+	 * {@code /golemutils prefire calibrate [apply|reset|status]}: starts/stops recording your arrows,
+	 * applies the suggested arrow speed, clears the measurements or shows them.
+	 *
+	 * @param action null to start/stop, else apply / reset / status (lowercase)
+	 */
+	private static void calibrate(String action) {
+		if (action == null) {
+			if (ArrowCalibrator.toggle()) {
+				Chat.prefixed("Arrow calibration &astarted&6. Stand still and shoot high arcs at open, flat ground "
+						+ "(5+ shots, let the arrows land and rest). Run &e/golemutils prefire calibrate&6 again to stop and see the results.");
+			}
+			return;
+		}
+		switch (action) {
+			case "apply" -> {
+				int v = ArrowCalibrator.apply();
+				if (v < 0) Chat.prefixed("Nothing recorded yet. Run &e/golemutils prefire calibrate&6 first.");
+				else Chat.prefixed("Arrow speed set to &e" + TextUtil.fixed(v / 10.0, 1) + "&6.");
+			}
+			case "reset" -> {
+				ArrowCalibrator.reset();
+				Chat.prefixed("Cleared the arrow calibration shots.");
+			}
+			case "status" -> ArrowCalibrator.summary();
+			default -> possibleArgs(List.of("apply", "reset", "status"));
 		}
 	}
 
@@ -407,7 +425,8 @@ public final class Commands {
 		Chat.send(Chat.join(Chat.PREFIX + " &eSuggestion " + PrefireRenderer.suggestionCounter() + "&6: &e"
 						+ p.getX() + ", " + p.getY() + ", " + p.getZ() + " &7(" + TextUtil.fixed(c.distance(), 1) + " blocks from spawn, look at yaw "
 						+ TextUtil.fixed(c.aim().yaw(), 1) + " pitch " + TextUtil.fixed(c.aim().pitch(), 1) + ", flight "
-						+ TextUtil.fixed(c.aim().seconds(), 1) + "s) ",
+						+ TextUtil.fixed(c.aim().seconds(), 1) + "s"
+						+ (Settings.INSTANCE.prefirethreearrows ? (c.allThree() ? ", all 3 arrows hit" : ", side arrows miss") : "") + ") ",
 				Chat.runCommand("&a[Save] ", "/golemutils prefire accept", "&eSave this as the prefire spot"),
 				Chat.runCommand("&e[Next] ", "/golemutils prefire next", "&eShow the next suggestion"),
 				Chat.runCommand("&c[Cancel]", "/golemutils prefire cancel", "&eRemove the suggestions")));
@@ -422,6 +441,7 @@ public final class Commands {
 				Chat.suggest(" &c• &e/golemutils prefire list\n   &7&o- Show all saved prefire spots.\n", "/golemutils prefire list", "&eClick to copy into chat."),
 				Chat.suggest(" &c• &e/golemutils prefire lock\n   &7&o- Arm the mouse lock: locks while holding a lock item on the prefire angle.\n", "/golemutils prefire lock", "&eClick to copy into chat."),
 				Chat.suggest(" &c• &e/golemutils prefire lock add [id] | remove <id> | list\n   &7&o- Edit the lock items (add with no ID = held item).\n", "/golemutils prefire lock add", "&eClick to copy into chat."),
+				Chat.suggest(" &c• &e/golemutils prefire calibrate [apply|reset|status]\n   &7&o- Measure your real arrows and tune the arrow speed.\n", "/golemutils prefire calibrate", "&eClick to copy into chat."),
 				Chat.suggest(" &c• &e/golemutils prefire auto\n   &7&o- Toggle the Auto prefire spot setting.\n", "/golemutils prefire auto", "&eClick to copy into chat."),
 				Chat.suggest(" &c• &e/golemutils prefire suggest [spot]\n   &7&o- Find prefire spots near the Golem spawn point (stand near the statue).\n", "/golemutils prefire suggest", "&eClick to copy into chat."),
 				Chat.suggest(" &c• &e/golemutils prefire mark [spot]\n   &7&o- Save the point you look at as the Golem spawn point (unmark removes it).\n", "/golemutils prefire mark", "&eClick to copy into chat."),
@@ -691,7 +711,7 @@ public final class Commands {
 	private static void defaultHelp() {
 		Chat.send(Chat.join(Chat.START_SEPARATOR + "\n",
 				Chat.suggest(" &c• &e/golemutils\n   &7&o- Open the Settings menu.\n", "/golemutils", "&eClick to copy into chat."),
-				Chat.suggest(" &c• &e/golemutils move\n   &7&o- Command to move onscreen stuff.\n", "/golemutils move", "&eClick to copy into chat."),
+				Chat.suggest(" &c• &e/golemutils move\n   &7&o- Move, resize and hide the HUD texts.\n", "/golemutils move", "&eClick to copy into chat."),
 				Chat.suggest(" &c• &e/golemutils lootcalc [Place] [YourDamage] [FirstPlaceDamage] [Contribution]\n   &7&o- Calculate possible Golem Loot.\n", "/golemutils lootcalc [Place] [YourDamage] [FirstPlaceDamage] [Contribution]", "&eClick to copy into chat."),
 				Chat.suggest(" &c• &e/golemutils loottracker help\n   &7&o- Gives you the loottracker help menu.\n", "/golemutils loottracker help", "&eClick to copy into chat."),
 				Chat.suggest(" &c• &e/golemutils prefire\n   &7&o- Save and show prefire spots.\n", "/golemutils prefire", "&eClick to copy into chat."),

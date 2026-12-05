@@ -14,20 +14,53 @@ import java.net.URI;
  */
 public final class Chat {
 	/** Chat prefix for GolemUtils messages. */
-	public static final String PREFIX = "&7[&6GolemUtils&7]&6";
-	public static final String START_SEPARATOR = "&b&m------------------------&r  &6GolemUtils  &b&m------------------------&r";
-	public static final String END_SEPARATOR = "&b&m-------------------------------------------------------------&r";
+	public static final String PREFIX = "&7[" + Palette.CHAT_PRIMARY + "&lGolemUtils&7]" + Palette.CHAT_LIGHT;
+	/** Line at the top of multi-line messages. */
+	public static final String START_SEPARATOR = Palette.CHAT_DARK + "&m------------------------&r  "
+			+ Palette.CHAT_PRIMARY + "&lGolemUtils  " + Palette.CHAT_DARK + "&m------------------------&r";
+	/** Line at the bottom of multi-line messages. */
+	public static final String END_SEPARATOR = Palette.CHAT_DARK + "&m-------------------------------------------------------------&r";
+
+	/** A hex color code in chat text: "&amp;#rrggbb". */
+	private static final java.util.regex.Pattern HEX = java.util.regex.Pattern.compile("&#([0-9a-fA-F]{6})");
 
 	private Chat() {}
 
 	/**
-	 * Creates a plain text component from '&amp;'-coded text.
+	 * Creates a text component from '&amp;'-coded text. Besides the normal codes it understands
+	 * "&amp;#rrggbb" hex colors: the text after one is drawn in that color until the next hex code
+	 * (a normal color code in between still wins).
 	 *
 	 * @param text text with '&amp;' codes
 	 * @return the component
 	 */
 	public static MutableComponent text(String text) {
-		return Component.literal(TextUtil.color(text));
+		if (!text.contains("&#")) return Component.literal(TextUtil.color(text));
+		MutableComponent root = Component.empty();
+		var m = HEX.matcher(text);
+		int last = 0;
+		Integer color = null;
+		while (m.find()) {
+			appendPart(root, text.substring(last, m.start()), color);
+			color = Integer.parseInt(m.group(1), 16);
+			last = m.end();
+		}
+		appendPart(root, text.substring(last), color);
+		return root;
+	}
+
+	/**
+	 * Adds one piece of {@link #text} output.
+	 *
+	 * @param root  component to add to
+	 * @param part  '&amp;'-coded text without hex codes
+	 * @param color RGB color for the piece, or null for the default
+	 */
+	private static void appendPart(MutableComponent root, String part, Integer color) {
+		if (part.isEmpty()) return;
+		MutableComponent c = Component.literal(TextUtil.color(part));
+		if (color != null) c = c.withStyle(s -> s.withColor(color));
+		root.append(c);
 	}
 
 	/**

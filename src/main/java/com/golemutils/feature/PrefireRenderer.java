@@ -357,7 +357,7 @@ public final class PrefireRenderer {
 		PrefireFinder.Candidate c = currentSuggestion();
 		if (c != null) {
 			outline(c.feet().below(), SUGGEST_COLOR);
-			if (s.prefirearc) drawPath(c.aim().path(), SUGGEST_COLOR);
+			if (s.prefirearc) drawArcs(c.aim().path(), SUGGEST_COLOR);
 		}
 
 		liveAim = null;
@@ -376,7 +376,23 @@ public final class PrefireRenderer {
 			return;
 		}
 		cube(eye.add(liveAim.direction().scale(POINTER_DISTANCE)), 0.3, AIM_COLOR);
-		if (s.prefirearc) drawPath(liveAim.path(), AIM_COLOR);
+		if (s.prefirearc) drawArcs(liveAim.path(), AIM_COLOR);
+	}
+
+	/**
+	 * Draws the middle arrow's arc, plus the two side arrows' arcs (dimmer) when "Aim for all 3
+	 * Terminator arrows" is on.
+	 *
+	 * @param path the middle arrow's predicted path
+	 * @param argb color of the middle arc
+	 */
+	private static void drawArcs(List<Vec3> path, int argb) {
+		drawPath(path, argb);
+		if (!Settings.INSTANCE.prefirethreearrows || Settings.INSTANCE.prefirespread == 0) return;
+		int side = (argb & 0x00FFFFFF) | 0x80000000;
+		double deg = ArrowSolver.spreadDegrees();
+		drawPath(ArrowSolver.sidePath(path, deg), side);
+		drawPath(ArrowSolver.sidePath(path, -deg), side);
 	}
 
 	/**
@@ -482,6 +498,10 @@ public final class PrefireRenderer {
 		int x = g.guiWidth() / 2;
 		int y = g.guiHeight() / 2 + 12;
 
+		if (ArrowCalibrator.active()) {
+			centered(g, font, "Calibrating arrows: " + ArrowCalibrator.volleys() + " shots (stand still, shoot high arcs)", x, y, AIM_COLOR);
+			y += 10;
+		}
 		if (aimLocked) {
 			centered(g, font, "AIM LOCKED", x, y, WARN);
 			y += 10;

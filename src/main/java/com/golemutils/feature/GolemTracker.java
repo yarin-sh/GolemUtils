@@ -261,6 +261,7 @@ public final class GolemTracker {
 		SpawnRecorder.tick();
 		statueTextCoords();
 		PrefireRenderer.tick();
+		ArrowCalibrator.tick();
 		scanForLoot();
 		// 10 times per second
 		if (tickCounter % 2 == 0) bossbarNumber();
@@ -290,6 +291,7 @@ public final class GolemTracker {
 	private static void onWorldChange() {
 		PrefireRenderer.clearSuggestion();
 		PrefireRenderer.releaseAimLock();
+		ArrowCalibrator.clearTracks();
 		SpawnRecorder.reset();
 		lastSpotLoc = null;
 		stage5Start = 0;

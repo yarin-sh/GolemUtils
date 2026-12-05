@@ -132,6 +132,13 @@ public final class Settings {
 	public int prefirearrowspeed = 30;
 	@Opt(name = "Auto record Golem spawn point", category = "Prefire Spots", sub = "Finding Spots", desc = "Saves where the Golem appears for each statue the first time you see it spawn")
 	public boolean prefireautorecord = true;
+	@Opt(name = "Aim for all 3 Terminator arrows", category = "Prefire Spots", sub = "Finding Spots",
+			desc = "Prefers spots close enough that the two side arrows also hit the Golem, and checks their arcs for blocks too. Also draws the side arrows' arcs")
+	public boolean prefirethreearrows = true;
+	@Opt(name = "Side arrow angle", category = "Prefire Spots", sub = "Finding Spots",
+			desc = "Angle of the side arrows from your aim (a Terminator measured about 5.5°). /golemutils prefire calibrate apply sets it",
+			min = 0, max = 150, tenths = true, suffix = "°")
+	public int prefirespread = 55;
 	@Opt(name = "Color for prefire spot", category = "Prefire Spots", sub = "Marker", desc = "Pick a color!", color = true)
 	public int prefirec = 0xFFFF5555;
 
