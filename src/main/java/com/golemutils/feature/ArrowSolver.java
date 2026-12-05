@@ -1,0 +1,220 @@
+package com.golemutils.feature;
+
+import com.golemutils.config.Settings;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Works out where to look so a high, falling arrow lands on a point (the Golem spawn).
+ *
+ * <p>Uses Minecraft 1.8.9 arrow physics (Hypixel's mechanics are based on 1.8): every tick the arrow moves
+ * by its velocity, then the velocity is multiplied by 0.99 and 0.05 is subtracted from the vertical
+ * speed. The launch speed comes from the "Arrow speed" setting (3.0 = full-charge bow). Hypixel may
+ * change arrows for Skyblock bows, so the result is an estimate that the speed setting can correct.
+ * Always picks the steep (high) arc, which keeps arrows in the air the longest.
+ */
+public final class ArrowSolver {
+	private ArrowSolver() {}
+
+	private static final double DRAG = 0.99;
+	private static final double GRAVITY = 0.05;
+	/** Minecraft 1.8.9 arrow physics spawn arrows 0.1 below the eyes. */
+	public static final double ARROW_Y_OFFSET = -0.1;
+	/** Steepest angle we use (straight up would make the yaw meaningless). */
+	private static final double MAX_ANGLE = 89.5;
+	/** Give up after this many ticks (30 s). */
+	private static final int MAX_TICKS = 600;
+
+	/**
+	 * A solution.
+	 *
+	 * @param yaw    Minecraft yaw in degrees (as F3 shows it)
+	 * @param pitch  Minecraft pitch in degrees (negative = looking up)
+	 * @param ticks  flight time in ticks until the arrow reaches the target
+	 * @param path   predicted arrow positions, one per tick, from launch to the target
+	 */
+	public record Aim(float yaw, float pitch, double ticks, List<Vec3> path) {
+		/**
+		 * @return the direction to look in as a unit vector
+		 */
+		public Vec3 direction() {
+			return Vec3.directionFromRotation(pitch, yaw);
+		}
+
+		/**
+		 * @return flight time in seconds
+		 */
+		public double seconds() {
+			return ticks / 20.0;
+		}
+	}
+
+	/**
+	 * @return the launch speed in blocks per tick from the settings
+	 */
+	public static double speed() {
+		return Settings.INSTANCE.prefirearrowspeed / 10.0;
+	}
+
+	/**
+	 * Solves the steep arc from an eye position to a target.
+	 *
+	 * @param eye    shooter eye position
+	 * @param target point the arrow should fall onto
+	 * @return the aim, or null if the target is out of range
+	 */
+	public static Aim solve(Vec3 eye, Vec3 target) {
+		double speed = speed();
+		// Same question as last time (e.g. HUD and aim lock in one tick): reuse the answer.
+		if (eye.equals(lastEye) && target.equals(lastTarget) && speed == lastSpeed) return lastAim;
+		Aim aim = solveUncached(eye, target, speed);
+		lastEye = eye;
+		lastTarget = target;
+		lastSpeed = speed;
+		lastAim = aim;
+		return aim;
+	}
+
+	// Last solve, for reuse.
+	private static Vec3 lastEye, lastTarget;
+	private static double lastSpeed;
+	private static Aim lastAim;
+	// Longest-reach angle for the last (height difference, speed); it doesn't depend on distance.
+	private static double peakDy = Double.NaN, peakSpeed, peakAngle, peakRange;
+
+	/**
+	 * Solves without the last-result cache.
+	 *
+	 * @param eye    shooter eye position
+	 * @param target point the arrow should fall onto
+	 * @param speed  launch speed (blocks/tick)
+	 * @return the aim, or null if the target is out of range
+	 */
+	private static Aim solveUncached(Vec3 eye, Vec3 target, double speed) {
+		Vec3 start = eye.add(0, ARROW_Y_OFFSET, 0);
+		double dx = target.x - start.x, dz = target.z - start.z;
+		double h = Math.sqrt(dx * dx + dz * dz);
+		double dy = target.y - start.y;
+
+		// Find the angle with the longest reach; above it, reach shrinks as the angle grows.
+		// Keyed by height difference rounded to 1 cm, so many spots at one height share it.
+		double dyKey = Math.round(dy * 100) / 100.0;
+		if (dyKey != peakDy || speed != peakSpeed) {
+			double angleMax = MAX_ANGLE, rangeMax = -1;
+			for (double a = 15; a <= MAX_ANGLE; a += 0.5) {
+				double r = range(a, speed, dyKey)[0];
+				if (r > rangeMax) {
+					rangeMax = r;
+					angleMax = a;
+				}
+			}
+			peakDy = dyKey;
+			peakSpeed = speed;
+			peakAngle = angleMax;
+			peakRange = rangeMax;
+		}
+		double bestAngle = peakAngle, bestRange = peakRange;
+		if (bestRange < h) return null;
+
+		double angle;
+		if (range(MAX_ANGLE, speed, dy)[0] >= h) {
+			angle = MAX_ANGLE; // target (almost) straight above/below: as steep as we go
+		} else {
+			double lo = bestAngle, hi = MAX_ANGLE; // range(lo) >= h > range(hi)
+			for (int i = 0; i < 40; i++) {
+				double mid = (lo + hi) / 2;
+				if (range(mid, speed, dy)[0] >= h) lo = mid;
+				else hi = mid;
+			}
+			angle = lo;
+		}
+
+		float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+		float pitch = (float) -angle;
+		Vec3 dir = Vec3.directionFromRotation(pitch, yaw);
+		List<Vec3> path = simulate(start, dir.scale(speed), target.y, h);
+		double ticks = range(angle, speed, dy)[1];
+		return new Aim(yaw, pitch, ticks, path);
+	}
+
+	/**
+	 * Simulates a shot in the vertical plane and measures where it falls through a height.
+	 *
+	 * @param angle degrees above horizontal
+	 * @param speed launch speed (blocks/tick)
+	 * @param dy    target height relative to the launch point
+	 * @return {horizontal distance, ticks} at the moment the falling arrow passes dy; {-1, -1} if it never does
+	 */
+	private static double[] range(double angle, double speed, double dy) {
+		double rad = Math.toRadians(angle);
+		double x = 0, y = 0, vx = speed * Math.cos(rad), vy = speed * Math.sin(rad);
+		for (int t = 1; t <= MAX_TICKS; t++) {
+			double px = x, py = y;
+			x += vx;
+			y += vy;
+			vx *= DRAG;
+			vy *= DRAG;
+			vy -= GRAVITY;
+			if (y <= dy && py > dy && y < py) {
+				double f = (py - dy) / (py - y);
+				return new double[]{px + (x - px) * f, t - 1 + f};
+			}
+		}
+		return new double[]{-1, -1};
+	}
+
+	/**
+	 * Predicts the arrow positions tick by tick until it falls to the target height.
+	 *
+	 * @param start    launch position
+	 * @param velocity launch velocity
+	 * @param targetY  target height
+	 * @param maxDist  stop once this horizontal distance is passed (safety)
+	 * @return positions including the start
+	 */
+	private static List<Vec3> simulate(Vec3 start, Vec3 velocity, double targetY, double maxDist) {
+		List<Vec3> path = new ArrayList<>();
+		Vec3 p = start, v = velocity;
+		path.add(p);
+		for (int t = 0; t < MAX_TICKS; t++) {
+			Vec3 next = p.add(v);
+			v = v.scale(DRAG).subtract(0, GRAVITY, 0);
+			if (next.y <= targetY && next.y < p.y) {
+				double f = (p.y - targetY) / (p.y - next.y);
+				path.add(p.add(next.subtract(p).scale(f)));
+				break;
+			}
+			path.add(next);
+			p = next;
+			if (Math.hypot(p.x - start.x, p.z - start.z) > maxDist + 5) break;
+		}
+		return path;
+	}
+
+	/**
+	 * Checks that no block is in the way of the predicted path. Blocks within {@code ignoreRadius}
+	 * of the target (e.g. the statue the Golem rises from) don't count.
+	 *
+	 * @param level        the world
+	 * @param path         predicted arrow positions
+	 * @param target       the target point
+	 * @param ignoreRadius radius around the target where hits are ignored
+	 * @return true if the path is clear
+	 */
+	public static boolean pathClear(Level level, List<Vec3> path, Vec3 target, double ignoreRadius) {
+		for (int i = 1; i < path.size(); i++) {
+			Vec3 a = path.get(i - 1), b = path.get(i);
+			BlockHitResult hit = level.clip(new ClipContext(a, b, ClipContext.Block.COLLIDER,
+					ClipContext.Fluid.NONE, CollisionContext.empty()));
+			if (hit.getType() != HitResult.Type.MISS && hit.getLocation().distanceTo(target) > ignoreRadius) return false;
+		}
+		return true;
+	}
+}

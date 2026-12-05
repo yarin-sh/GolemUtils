@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "golemutils",
+	"version": "${version}",
+	"name": "GolemUtils",
+	"description": "End Stone Protector (Golem) utilities for Hypixel SkyBlock. /golemutils to open settings.",
+	"license": "All-Rights-Reserved",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["com.golemutils.GolemUtils"],
+		"modmenu": ["com.golemutils.config.ModMenuIntegration"]
+	},
+	"mixins": ["golemutils.mixins.json"],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.2",
+		"java": ">=25",
+		"fabric-api": "*",
+		"yet_another_config_lib_v3": ">=3.9.7"
+	}
+}
