@@ -4,7 +4,7 @@
 	"version": "${version}",
 	"name": "GolemUtils",
 	"description": "End Stone Protector (Golem) utilities for Hypixel SkyBlock. /golemutils to open settings.",
-	"license": "All-Rights-Reserved",
+	"license": "MIT",
 	"environment": "client",
 	"entrypoints": {
 		"client": ["com.golemutils.GolemUtils"],
