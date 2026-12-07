@@ -3,7 +3,6 @@ package com.golemutils.command;
 import com.golemutils.config.ConfigScreen;
 import com.golemutils.config.Settings;
 import com.golemutils.data.GolemData;
-import com.golemutils.feature.ArrowCalibrator;
 import com.golemutils.feature.GolemTracker;
 import com.golemutils.feature.HudRenderer;
 import com.golemutils.feature.HudEditScreen;
@@ -41,7 +40,7 @@ public final class Commands {
 	private static final String SPACES = "\\s+";
 
 	private static final List<String> HELP = List.of("move", "lootcalc", "loottracker", "prefire", "settings", "help");
-	private static final List<String> PREFIRE = List.of("set", "clear", "clearall", "list", "suggest", "next", "accept", "cancel", "mark", "unmark", "auto", "lock", "calibrate");
+	private static final List<String> PREFIRE = List.of("set", "clear", "clearall", "list", "suggest", "next", "accept", "cancel", "mark", "unmark", "auto", "lock");
 	private static final List<String> LOOTTRACKER = List.of("stats", "history", "add", "set", "reset", "help");
 	private static final List<String> HISTORY = List.of("damage", "dps", "position", "sinces4time", "delaytime", "fighttime", "epicgolempet", "legendarygolempet", "tierboostcore");
 	private static final List<String> ADDSET = List.of("kills", "lasthits", "position", "zealots", "runecraftingxp", "bits", "endstonerose", "enchantedendstone", "crystalfragment", "epicgolempet", "legendarygolempet", "tierboostcore");
@@ -105,9 +104,6 @@ public final class Commands {
 		if (args.length == 3 && a0.equals("prefire") && List.of("set", "clear", "suggest", "mark", "unmark").contains(args[1].toLowerCase())) {
 			return List.of(GolemTracker.SPOT_IDS);
 		}
-		if (args.length == 3 && a0.equals("prefire") && args[1].equalsIgnoreCase("calibrate")) {
-			return List.of("apply", "reset", "status");
-		}
 		if (args.length == 3 && a0.equals("prefire") && args[1].equalsIgnoreCase("lock")) {
 			return List.of("add", "remove", "list");
 		}
@@ -155,7 +151,7 @@ public final class Commands {
 		}
 		if (!Settings.INSTANCE.overall) {
 			Chat.send(Chat.join(Chat.PREFIX + " You disabled GolemUtils, turn it on in the Settings (turn on Overall) ",
-					Chat.runCommand("&6[Settings]", "/golemutils", "&eClick to run command")));
+					Chat.runCommand("&u[Settings]", "/golemutils", "&pClick to run command")));
 			return;
 		}
 		switch (a0) {
@@ -185,11 +181,11 @@ public final class Commands {
 		}
 		switch (a1) {
 			case "list" -> {
-				StringBuilder sb = new StringBuilder(Chat.START_SEPARATOR + "\n     &6&lPrefire Spots");
+				StringBuilder sb = new StringBuilder(Chat.START_SEPARATOR + "\n     &u&lPrefire Spots");
 				for (int i = 0; i < GolemTracker.SPOT_IDS.length; i++) {
 					String name = GolemTracker.spotNames().get(i);
 					int[] p = spots.get(name);
-					sb.append("\n  &c• &e").append(name).append(" &7(").append(GolemTracker.SPOT_IDS[i]).append(")&e: ")
+					sb.append("\n  &c• &v").append(name).append(" &7(").append(GolemTracker.SPOT_IDS[i]).append(")&v: ")
 							.append(p == null ? "&7not set" : p[0] + ", " + p[1] + ", " + p[2]);
 				}
 				Chat.send(sb.append("\n").append(Chat.END_SEPARATOR).toString());
@@ -211,30 +207,30 @@ public final class Commands {
 					GolemData.INSTANCE.golemSpawns.remove(name);
 					GolemData.save();
 					PrefireRenderer.clearAuto();
-					Chat.prefixed("Removed the Golem spawn point for &e" + name + "&6.");
+					Chat.prefixed("Removed the Golem spawn point for &v" + name + "&p.");
 					return;
 				}
 				var p = SpawnRecorder.mark(name);
-				if (p != null) Chat.prefixed("Saved the Golem spawn point for &e" + name + "&6 at &e" + SpawnRecorder.fmt(p)
-						+ "&6 (the point you are looking at, or your eyes if you look at nothing).");
+				if (p != null) Chat.prefixed("Saved the Golem spawn point for &v" + name + "&p at &v" + SpawnRecorder.fmt(p)
+						+ "&p (the point you are looking at, or your eyes if you look at nothing).");
 			}
 			case "next" -> {
 				PrefireFinder.Candidate c = PrefireRenderer.nextSuggestion();
-				if (c == null) Chat.prefixed("No suggestions. Run &e/golemutils prefire suggest&6 first.");
+				if (c == null) Chat.prefixed("No suggestions. Run &v/golemutils prefire suggest&p first.");
 				else announceSuggestion();
 			}
 			case "accept" -> {
 				PrefireFinder.Candidate c = PrefireRenderer.currentSuggestion();
 				String name = PrefireRenderer.suggestionLocation();
 				if (c == null || name == null) {
-					Chat.prefixed("No suggestion to save. Run &e/golemutils prefire suggest&6 first.");
+					Chat.prefixed("No suggestion to save. Run &v/golemutils prefire suggest&p first.");
 					return;
 				}
 				var p = c.feet();
 				spots.put(name, new int[]{p.getX(), p.getY(), p.getZ()});
 				GolemData.save();
 				PrefireRenderer.clearSuggestion();
-				Chat.prefixed("Saved prefire spot for &e" + name + "&6 at &e" + p.getX() + ", " + p.getY() + ", " + p.getZ() + "&6.");
+				Chat.prefixed("Saved prefire spot for &v" + name + "&p at &v" + p.getX() + ", " + p.getY() + ", " + p.getZ() + "&p.");
 			}
 			case "lock" -> {
 				if (a2 != null) {
@@ -243,21 +239,20 @@ public final class Commands {
 				}
 				if (PrefireRenderer.toggleAimLock()) {
 					Settings st = Settings.INSTANCE;
-					Chat.prefixed("Aim lock &aarmed&6. Hold a lock item and aim at the prefire angle (\"Aim OK\") to lock your mouse; "
+					Chat.prefixed("Aim lock &aarmed&p. Hold a lock item and aim at the prefire angle (\"Aim OK\") to lock your mouse; "
 							+ "clicks still work. Releases " + TextUtil.fixed(st.aimlockrelease / 10.0, 1) + "s before the Golem spawns. Run again to disarm.");
 					if (st.aimlockitems.isEmpty()) {
-						Chat.prefixed("&cNo lock items yet.&6 Hold your bow and run &e/golemutils prefire lock add&6.");
+						Chat.prefixed("&cNo lock items yet.&p Hold your bow and run &v/golemutils prefire lock add&p.");
 					}
 				} else {
-					Chat.prefixed("Aim lock &cdisarmed&6.");
+					Chat.prefixed("Aim lock &cdisarmed&p.");
 				}
 			}
-			case "calibrate" -> calibrate(a2);
 			case "auto" -> {
 				Settings st = Settings.INSTANCE;
 				st.prefireauto = !st.prefireauto;
 				Settings.save();
-				Chat.prefixed("Auto prefire spot " + (st.prefireauto ? "&aenabled" : "&cdisabled") + "&6.");
+				Chat.prefixed("Auto prefire spot " + (st.prefireauto ? "&aenabled" : "&cdisabled") + "&p.");
 			}
 			case "cancel" -> {
 				PrefireRenderer.clearSuggestion();
@@ -269,7 +264,7 @@ public final class Commands {
 				if (a1.equals("clear")) {
 					spots.remove(name);
 					GolemData.save();
-					Chat.prefixed("Cleared prefire spot for &e" + name + "&6.");
+					Chat.prefixed("Cleared prefire spot for &v" + name + "&p.");
 					return;
 				}
 				var player = Minecraft.getInstance().player;
@@ -277,38 +272,9 @@ public final class Commands {
 				var pos = player.blockPosition();
 				spots.put(name, new int[]{pos.getX(), pos.getY(), pos.getZ()});
 				GolemData.save();
-				Chat.prefixed("Saved prefire spot for &e" + name + "&6 at &e" + pos.getX() + ", " + pos.getY() + ", " + pos.getZ() + "&6.");
+				Chat.prefixed("Saved prefire spot for &v" + name + "&p at &v" + pos.getX() + ", " + pos.getY() + ", " + pos.getZ() + "&p.");
 			}
 			default -> prefireHelp();
-		}
-	}
-
-	/**
-	 * {@code /golemutils prefire calibrate [apply|reset|status]}: starts/stops recording your arrows,
-	 * applies the suggested arrow speed, clears the measurements or shows them.
-	 *
-	 * @param action null to start/stop, else apply / reset / status (lowercase)
-	 */
-	private static void calibrate(String action) {
-		if (action == null) {
-			if (ArrowCalibrator.toggle()) {
-				Chat.prefixed("Arrow calibration &astarted&6. Stand still and shoot high arcs at open, flat ground "
-						+ "(5+ shots, let the arrows land and rest). Run &e/golemutils prefire calibrate&6 again to stop and see the results.");
-			}
-			return;
-		}
-		switch (action) {
-			case "apply" -> {
-				int v = ArrowCalibrator.apply();
-				if (v < 0) Chat.prefixed("Nothing recorded yet. Run &e/golemutils prefire calibrate&6 first.");
-				else Chat.prefixed("Arrow speed set to &e" + TextUtil.fixed(v / 10.0, 1) + "&6.");
-			}
-			case "reset" -> {
-				ArrowCalibrator.reset();
-				Chat.prefixed("Cleared the arrow calibration shots.");
-			}
-			case "status" -> ArrowCalibrator.summary();
-			default -> possibleArgs(List.of("apply", "reset", "status"));
 		}
 	}
 
@@ -326,11 +292,11 @@ public final class Commands {
 		switch (action) {
 			case "list" -> {
 				if (items.isEmpty()) {
-					Chat.prefixed("No lock items. Hold an item and run &e/golemutils prefire lock add&6.");
+					Chat.prefixed("No lock items. Hold an item and run &v/golemutils prefire lock add&p.");
 					return;
 				}
-				StringBuilder sb = new StringBuilder(Chat.START_SEPARATOR + "\n     &6&lAim Lock Items");
-				for (String i : items) sb.append("\n  &c• &e").append(i);
+				StringBuilder sb = new StringBuilder(Chat.START_SEPARATOR + "\n     &u&lAim Lock Items");
+				for (String i : items) sb.append("\n  &c• &v").append(i);
 				Chat.send(sb.append("\n").append(Chat.END_SEPARATOR).toString());
 			}
 			case "add" -> {
@@ -340,31 +306,31 @@ public final class Commands {
 					id = PrefireRenderer.skyblockId(stack);
 					if (id == null) id = PrefireRenderer.minecraftId(stack);
 					if (id == null) {
-						Chat.prefixed("Hold the item you want to add, or type its ID: &e/golemutils prefire lock add <id>");
+						Chat.prefixed("Hold the item you want to add, or type its ID: &v/golemutils prefire lock add <id>");
 						return;
 					}
 				}
 				for (String i : items) {
 					if (i.equalsIgnoreCase(id)) {
-						Chat.prefixed("&e" + id + "&6 is already a lock item.");
+						Chat.prefixed("&v" + id + "&p is already a lock item.");
 						return;
 					}
 				}
 				items.add(id);
 				Settings.save();
-				Chat.prefixed("Added &e" + id + "&6 to the aim lock items.");
+				Chat.prefixed("Added &v" + id + "&p to the aim lock items.");
 			}
 			case "remove" -> {
 				if (id == null) {
-					Chat.prefixed("Usage: &e/golemutils prefire lock remove <id>&6 (tab completes).");
+					Chat.prefixed("Usage: &v/golemutils prefire lock remove <id>&p (tab completes).");
 					return;
 				}
 				String target = id;
 				if (items.removeIf(i -> i.equalsIgnoreCase(target))) {
 					Settings.save();
-					Chat.prefixed("Removed &e" + id + "&6 from the aim lock items.");
+					Chat.prefixed("Removed &v" + id + "&p from the aim lock items.");
 				} else {
-					Chat.prefixed("&e" + id + "&6 is not a lock item.");
+					Chat.prefixed("&v" + id + "&p is not a lock item.");
 				}
 			}
 			default -> possibleArgs(List.of("add", "remove", "list"));
@@ -385,7 +351,7 @@ public final class Commands {
 			return name;
 		}
 		if (GolemTracker.isSpotName(GolemTracker.loc)) return GolemTracker.loc;
-		Chat.prefixed("Golem location unknown right now (" + GolemTracker.loc + "). Name the spot: &e/golemutils prefire "
+		Chat.prefixed("Golem location unknown right now (" + GolemTracker.loc + "). Name the spot: &v/golemutils prefire "
 				+ a1 + " [" + String.join("/", GolemTracker.SPOT_IDS) + "]");
 		return null;
 	}
@@ -400,20 +366,20 @@ public final class Commands {
 		var target = SpawnRecorder.spawnPoint(name);
 		if (level == null) return;
 		if (target == null) {
-			Chat.prefixed("No Golem spawn point saved for &e" + name + "&6 yet. It is recorded automatically the next time you see "
-					+ "the Golem spawn there, or look at the spawn spot and use &e/golemutils prefire mark&6.");
+			Chat.prefixed("No Golem spawn point saved for &v" + name + "&p yet. It is recorded automatically the next time you see "
+					+ "the Golem spawn there, or look at the spawn spot and use &v/golemutils prefire mark&p.");
 			return;
 		}
 		List<PrefireFinder.Candidate> found = PrefireFinder.find(level, target);
 		if (found.isEmpty()) {
 			PrefireRenderer.clearSuggestion();
-			Chat.prefixed("No spot with a clear arrow arc to &e" + name + "&6 found. Stand near the statue so the terrain is loaded, "
+			Chat.prefixed("No spot with a clear arrow arc to &v" + name + "&p found. Stand near the statue so the terrain is loaded, "
 					+ "or change the prefire distance in the settings.");
 			return;
 		}
 		PrefireRenderer.setSuggestions(name, found);
-		Chat.prefixed("Found &e" + found.size() + "&6 possible prefire spot" + (found.size() == 1 ? "" : "s") + " for &e" + name
-				+ "&6 (yellow box + arc). Aiming uses Minecraft 1.8.9 arrow physics, so test it and adjust the arrow speed setting if needed.");
+		Chat.prefixed("Found &v" + found.size() + "&p possible prefire spot" + (found.size() == 1 ? "" : "s") + " for &v" + name
+				+ "&p (yellow box + arc). Aiming uses Minecraft 1.8.9 arrow physics, so test it and adjust the arrow speed setting if needed.");
 		announceSuggestion();
 	}
 
@@ -422,31 +388,30 @@ public final class Commands {
 		PrefireFinder.Candidate c = PrefireRenderer.currentSuggestion();
 		if (c == null) return;
 		var p = c.feet();
-		Chat.send(Chat.join(Chat.PREFIX + " &eSuggestion " + PrefireRenderer.suggestionCounter() + "&6: &e"
+		Chat.send(Chat.join(Chat.PREFIX + " &vSuggestion " + PrefireRenderer.suggestionCounter() + "&p: &v"
 						+ p.getX() + ", " + p.getY() + ", " + p.getZ() + " &7(" + TextUtil.fixed(c.distance(), 1) + " blocks from spawn, look at yaw "
 						+ TextUtil.fixed(c.aim().yaw(), 1) + " pitch " + TextUtil.fixed(c.aim().pitch(), 1) + ", flight "
 						+ TextUtil.fixed(c.aim().seconds(), 1) + "s"
 						+ (Settings.INSTANCE.prefirethreearrows ? (c.allThree() ? ", all 3 arrows hit" : ", side arrows miss") : "") + ") ",
-				Chat.runCommand("&a[Save] ", "/golemutils prefire accept", "&eSave this as the prefire spot"),
-				Chat.runCommand("&e[Next] ", "/golemutils prefire next", "&eShow the next suggestion"),
-				Chat.runCommand("&c[Cancel]", "/golemutils prefire cancel", "&eRemove the suggestions")));
+				Chat.runCommand("&a[Save] ", "/golemutils prefire accept", "&pSave this as the prefire spot"),
+				Chat.runCommand("&v[Next] ", "/golemutils prefire next", "&pShow the next suggestion"),
+				Chat.runCommand("&c[Cancel]", "/golemutils prefire cancel", "&pRemove the suggestions")));
 	}
 
 	/** Prints the prefire help menu. */
 	private static void prefireHelp() {
 		Chat.send(Chat.join(Chat.START_SEPARATOR + "\n",
-				Chat.suggest(" &c• &e/golemutils prefire set [spot]\n   &7&o- Save where you stand as the prefire spot (current Golem location if no spot given).\n", "/golemutils prefire set", "&eClick to copy into chat."),
-				Chat.suggest(" &c• &e/golemutils prefire clear [spot]\n   &7&o- Remove a prefire spot.\n", "/golemutils prefire clear", "&eClick to copy into chat."),
-				Chat.suggest(" &c• &e/golemutils prefire clearall\n   &7&o- Remove all prefire spots.\n", "/golemutils prefire clearall", "&eClick to copy into chat."),
-				Chat.suggest(" &c• &e/golemutils prefire list\n   &7&o- Show all saved prefire spots.\n", "/golemutils prefire list", "&eClick to copy into chat."),
-				Chat.suggest(" &c• &e/golemutils prefire lock\n   &7&o- Arm the mouse lock: locks while holding a lock item on the prefire angle.\n", "/golemutils prefire lock", "&eClick to copy into chat."),
-				Chat.suggest(" &c• &e/golemutils prefire lock add [id] | remove <id> | list\n   &7&o- Edit the lock items (add with no ID = held item).\n", "/golemutils prefire lock add", "&eClick to copy into chat."),
-				Chat.suggest(" &c• &e/golemutils prefire calibrate [apply|reset|status]\n   &7&o- Measure your real arrows and tune the arrow speed.\n", "/golemutils prefire calibrate", "&eClick to copy into chat."),
-				Chat.suggest(" &c• &e/golemutils prefire auto\n   &7&o- Toggle the Auto prefire spot setting.\n", "/golemutils prefire auto", "&eClick to copy into chat."),
-				Chat.suggest(" &c• &e/golemutils prefire suggest [spot]\n   &7&o- Find prefire spots near the Golem spawn point (stand near the statue).\n", "/golemutils prefire suggest", "&eClick to copy into chat."),
-				Chat.suggest(" &c• &e/golemutils prefire mark [spot]\n   &7&o- Save the point you look at as the Golem spawn point (unmark removes it).\n", "/golemutils prefire mark", "&eClick to copy into chat."),
-				Chat.suggest(" &c• &e/golemutils prefire next | accept | cancel\n   &7&o- Cycle, save or remove the suggestions.\n", "/golemutils prefire next", "&eClick to copy into chat."),
-				"  &a✯ &eUse tab for autocomplete &a✯\n",
+				Chat.suggest(" &c• &v/golemutils prefire set [spot]\n   &7&o- Save where you stand as the prefire spot (current Golem location if no spot given).\n", "/golemutils prefire set", "&pClick to copy into chat."),
+				Chat.suggest(" &c• &v/golemutils prefire clear [spot]\n   &7&o- Remove a prefire spot.\n", "/golemutils prefire clear", "&pClick to copy into chat."),
+				Chat.suggest(" &c• &v/golemutils prefire clearall\n   &7&o- Remove all prefire spots.\n", "/golemutils prefire clearall", "&pClick to copy into chat."),
+				Chat.suggest(" &c• &v/golemutils prefire list\n   &7&o- Show all saved prefire spots.\n", "/golemutils prefire list", "&pClick to copy into chat."),
+				Chat.suggest(" &c• &v/golemutils prefire lock\n   &7&o- Arm the mouse lock: locks while holding a lock item on the prefire angle.\n", "/golemutils prefire lock", "&pClick to copy into chat."),
+				Chat.suggest(" &c• &v/golemutils prefire lock add [id] | remove <id> | list\n   &7&o- Edit the lock items (add with no ID = held item).\n", "/golemutils prefire lock add", "&pClick to copy into chat."),
+				Chat.suggest(" &c• &v/golemutils prefire auto\n   &7&o- Toggle the Auto prefire spot setting.\n", "/golemutils prefire auto", "&pClick to copy into chat."),
+				Chat.suggest(" &c• &v/golemutils prefire suggest [spot]\n   &7&o- Find prefire spots near the Golem spawn point (stand near the statue).\n", "/golemutils prefire suggest", "&pClick to copy into chat."),
+				Chat.suggest(" &c• &v/golemutils prefire mark [spot]\n   &7&o- Save the point you look at as the Golem spawn point (unmark removes it).\n", "/golemutils prefire mark", "&pClick to copy into chat."),
+				Chat.suggest(" &c• &v/golemutils prefire next | accept | cancel\n   &7&o- Cycle, save or remove the suggestions.\n", "/golemutils prefire next", "&pClick to copy into chat."),
+				"  &a✯ &vUse tab for autocomplete &a✯\n",
 				Chat.END_SEPARATOR));
 	}
 
@@ -459,8 +424,8 @@ public final class Commands {
 	 */
 	private static void lootCalc(String[] args) {
 		if (args.length < 5) {
-			Chat.send(Chat.suggest(Chat.PREFIX + " &e/golemutils lootcalc [Place] [YourDamage] [FirstPlaceDamage] [Contribution] &7&o- Calculate possible Golem Loot.",
-					"/golemutils lootcalc [Place] [YourDamage] [FirstPlaceDamage] [Contribution]", "&eClick to copy into chat."));
+			Chat.send(Chat.suggest(Chat.PREFIX + " &v/golemutils lootcalc [Place] [YourDamage] [FirstPlaceDamage] [Contribution] &7&o- Calculate possible Golem Loot.",
+					"/golemutils lootcalc [Place] [YourDamage] [FirstPlaceDamage] [Contribution]", "&pClick to copy into chat."));
 			return;
 		}
 		long place, yourDamage, firstDamage, contribution;
@@ -480,11 +445,11 @@ public final class Commands {
 			return;
 		}
 		long quality = Math.round(base + (50 * ((double) yourDamage / firstDamage)) + contribution);
-		String hover = GolemTracker.lootHover(quality) + "\n\n&6You Insered:\n&ePlace: " + base
-				+ "\n&eYour Damage: " + TextUtil.commas(yourDamage)
-				+ "\n&eFirst Place Damage: " + TextUtil.commas(firstDamage)
-				+ "\n&eContribution: " + contribution;
-		Chat.send(Chat.join(Chat.PREFIX + " That would be &6&o" + quality + " &6loot Quality. ", Chat.hover("&6[HOVER]", hover)));
+		String hover = GolemTracker.lootHover(quality) + "\n\n&uYou Insered:\n&vPlace: " + base
+				+ "\n&vYour Damage: " + TextUtil.commas(yourDamage)
+				+ "\n&vFirst Place Damage: " + TextUtil.commas(firstDamage)
+				+ "\n&vContribution: " + contribution;
+		Chat.send(Chat.join(Chat.PREFIX + " That would be &v&o" + quality + " &ploot Quality. ", Chat.hover("&u[HOVER]", hover)));
 	}
 
 	// ------------------------------------------------------------------ loottracker
@@ -503,7 +468,7 @@ public final class Commands {
 			return;
 		}
 		switch (a1) {
-			case "stats" -> Chat.send(String.join("\n&e", HudRenderer.lootTrackerLines(true)));
+			case "stats" -> Chat.send(String.join("\n&v", HudRenderer.lootTrackerLines(true)));
 			case "history" -> {
 				if (a2 == null || !HISTORY.contains(a2)) {
 					possibleArgs(HISTORY);
@@ -645,7 +610,7 @@ public final class Commands {
 
 		List<String> lines = new ArrayList<>();
 		lines.add(Chat.START_SEPARATOR);
-		lines.add("     &6&l" + displayName + " History");
+		lines.add("     &u&l" + displayName + " History");
 		if (list.isEmpty()) {
 			lines.add("  &c• No Data");
 			Chat.send(String.join("\n", lines));
@@ -660,7 +625,7 @@ public final class Commands {
 				if (n != null && n.longValue() > 0) {
 					if (c % 5 == 0) sb.append("\n  ");
 					c++;
-					sb.append("  &e#").append(i + 1).append(" - ").append(n.longValue()).append("x;  ");
+					sb.append("  &v#").append(i + 1).append(" - ").append(n.longValue()).append("x;  ");
 				}
 			}
 			Chat.send(sb.toString());
@@ -672,7 +637,7 @@ public final class Commands {
 			if (n == null) continue;
 			if (pairs) {
 				if (i % 2 == 0 && i >= (p - 1) * perPage && i < p * perPage && i + 1 < list.size()) {
-					lines.add("  &e#" + n.longValue() + " &c• &e" + timestamp(list.get(i + 1).longValue()));
+					lines.add("  &v#" + n.longValue() + " &c• &v" + timestamp(list.get(i + 1).longValue()));
 				}
 			} else if (i >= (p - 1) * perPage && i < p * perPage) {
 				int number = list.size() - i;
@@ -681,14 +646,14 @@ public final class Commands {
 					case "sinces4time" -> Math.round(n.doubleValue() / 60 % 60) + "m " + Math.round(n.doubleValue() % 60) + "s";
 					default -> TextUtil.num(n.doubleValue()) + "s";
 				};
-				lines.add("  &e#" + number + " &c• &e" + value);
+				lines.add("  &v#" + number + " &c• &v" + value);
 			}
 		}
 		Chat.send(String.join("\n", lines));
 		Chat.send(Chat.join("     ",
-				Chat.runCommand("&a&l<< ", "/golemutils loottracker history " + cmd + " " + (p - 1), "&eClick to view previous page"),
-				"&a" + displayName + " (Page &2" + p + " &aof &2" + pages + "&a) ",
-				Chat.runCommand("&a&l>>", "/golemutils loottracker history " + cmd + " " + (p + 1), "&eClick to view next page")));
+				Chat.runCommand("&u&l<< ", "/golemutils loottracker history " + cmd + " " + (p - 1), "&pClick to view previous page"),
+				"&p" + displayName + " (Page &v" + p + " &pof &v" + pages + "&p) ",
+				Chat.runCommand("&u&l>>", "/golemutils loottracker history " + cmd + " " + (p + 1), "&pClick to view next page")));
 		Chat.send(Chat.END_SEPARATOR);
 	}
 
@@ -702,7 +667,7 @@ public final class Commands {
 		DateTimeFormatter date = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 		DateTimeFormatter time = DateTimeFormatter.ofPattern("HH:mm:ss");
 		var dt = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault());
-		return "&eDate: " + date.format(dt) + ", Time: " + time.format(dt);
+		return "&vDate: " + date.format(dt) + ", Time: " + time.format(dt);
 	}
 
 	// ------------------------------------------------------------------ help messages
@@ -710,25 +675,25 @@ public final class Commands {
 	/** Prints the main help menu. */
 	private static void defaultHelp() {
 		Chat.send(Chat.join(Chat.START_SEPARATOR + "\n",
-				Chat.suggest(" &c• &e/golemutils\n   &7&o- Open the Settings menu.\n", "/golemutils", "&eClick to copy into chat."),
-				Chat.suggest(" &c• &e/golemutils move\n   &7&o- Move, resize and hide the HUD texts.\n", "/golemutils move", "&eClick to copy into chat."),
-				Chat.suggest(" &c• &e/golemutils lootcalc [Place] [YourDamage] [FirstPlaceDamage] [Contribution]\n   &7&o- Calculate possible Golem Loot.\n", "/golemutils lootcalc [Place] [YourDamage] [FirstPlaceDamage] [Contribution]", "&eClick to copy into chat."),
-				Chat.suggest(" &c• &e/golemutils loottracker help\n   &7&o- Gives you the loottracker help menu.\n", "/golemutils loottracker help", "&eClick to copy into chat."),
-				Chat.suggest(" &c• &e/golemutils prefire\n   &7&o- Save and show prefire spots.\n", "/golemutils prefire", "&eClick to copy into chat."),
-				Chat.suggest(" &c• &e/golemutils help\n   &7&o- Sends this help message.\n", "/golemutils help", "&eClick to copy into chat."),
-				"  &a✯ &eUse tab for autocomplete &a✯\n",
+				Chat.suggest(" &c• &v/golemutils\n   &7&o- Open the Settings menu.\n", "/golemutils", "&pClick to copy into chat."),
+				Chat.suggest(" &c• &v/golemutils move\n   &7&o- Move, resize and hide the HUD texts.\n", "/golemutils move", "&pClick to copy into chat."),
+				Chat.suggest(" &c• &v/golemutils lootcalc [Place] [YourDamage] [FirstPlaceDamage] [Contribution]\n   &7&o- Calculate possible Golem Loot.\n", "/golemutils lootcalc [Place] [YourDamage] [FirstPlaceDamage] [Contribution]", "&pClick to copy into chat."),
+				Chat.suggest(" &c• &v/golemutils loottracker help\n   &7&o- Gives you the loottracker help menu.\n", "/golemutils loottracker help", "&pClick to copy into chat."),
+				Chat.suggest(" &c• &v/golemutils prefire\n   &7&o- Save and show prefire spots.\n", "/golemutils prefire", "&pClick to copy into chat."),
+				Chat.suggest(" &c• &v/golemutils help\n   &7&o- Sends this help message.\n", "/golemutils help", "&pClick to copy into chat."),
+				"  &a✯ &vUse tab for autocomplete &a✯\n",
 				Chat.END_SEPARATOR));
 	}
 
 	/** Prints the loot tracker help menu. */
 	private static void trackerHelp() {
 		Chat.send(Chat.join(Chat.START_SEPARATOR + "\n",
-				Chat.suggest(" &c• &e/golemutils loottracker stats\n   &7&o- Gives you all stats.\n", "/golemutils loottracker stats", "&eClick to copy into chat."),
-				Chat.suggest(" &c• &e/golemutils loottracker history [item]\n   &7&o- Gives you a History of the given item.\n", "/golemutils loottracker history ", "&eClick to copy into chat."),
-				Chat.suggest(" &c• &e/golemutils loottracker [add/set] [item] [count]\n   &7&o- Add or Set the given item to your given value.\n", "/golemutils loottracker add ", "&eClick to copy into chat."),
-				Chat.suggest(" &c• &e/golemutils loottracker reset [all/item]\n   &7&o- Reset all or the value of the given item.\n", "/golemutils loottracker reset ", "&eClick to copy into chat."),
-				Chat.suggest(" &c• &e/golemutils loottracker help\n   &7&o- Gives you this menu.\n", "/golemutils loottracker help", "&eClick to copy into chat."),
-				"  &a✯ &eUse tab for autocomplete &a✯\n",
+				Chat.suggest(" &c• &v/golemutils loottracker stats\n   &7&o- Gives you all stats.\n", "/golemutils loottracker stats", "&pClick to copy into chat."),
+				Chat.suggest(" &c• &v/golemutils loottracker history [item]\n   &7&o- Gives you a History of the given item.\n", "/golemutils loottracker history ", "&pClick to copy into chat."),
+				Chat.suggest(" &c• &v/golemutils loottracker [add/set] [item] [count]\n   &7&o- Add or Set the given item to your given value.\n", "/golemutils loottracker add ", "&pClick to copy into chat."),
+				Chat.suggest(" &c• &v/golemutils loottracker reset [all/item]\n   &7&o- Reset all or the value of the given item.\n", "/golemutils loottracker reset ", "&pClick to copy into chat."),
+				Chat.suggest(" &c• &v/golemutils loottracker help\n   &7&o- Gives you this menu.\n", "/golemutils loottracker help", "&pClick to copy into chat."),
+				"  &a✯ &vUse tab for autocomplete &a✯\n",
 				Chat.END_SEPARATOR));
 	}
 

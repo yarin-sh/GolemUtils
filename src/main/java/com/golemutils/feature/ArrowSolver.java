@@ -16,8 +16,8 @@ import java.util.List;
  *
  * <p>Uses Minecraft 1.8.9 arrow physics (Hypixel's mechanics are based on 1.8): every tick the arrow moves
  * by its velocity, then the velocity is multiplied by 0.99 and 0.05 is subtracted from the vertical
- * speed. The launch speed comes from the "Arrow speed" setting (3.0 = full-charge bow). Hypixel may
- * change arrows for Skyblock bows, so the result is an estimate that the speed setting can correct.
+ * speed. The launch speed comes from the "Arrow speed" setting (3.0 = full-charge bow). The defaults were
+ * measured with a Terminator on Hypixel (launch 3.00, landings matched 3.04), and the setting can still correct it.
  * Always picks the steep (high) arc, which keeps arrows in the air the longest.
  */
 public final class ArrowSolver {

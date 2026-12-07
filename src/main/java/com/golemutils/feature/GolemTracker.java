@@ -261,7 +261,6 @@ public final class GolemTracker {
 		SpawnRecorder.tick();
 		statueTextCoords();
 		PrefireRenderer.tick();
-		ArrowCalibrator.tick();
 		scanForLoot();
 		// 10 times per second
 		if (tickCounter % 2 == 0) bossbarNumber();
@@ -291,7 +290,6 @@ public final class GolemTracker {
 	private static void onWorldChange() {
 		PrefireRenderer.clearSuggestion();
 		PrefireRenderer.releaseAimLock();
-		ArrowCalibrator.clearTracks();
 		SpawnRecorder.reset();
 		lastSpotLoc = null;
 		stage5Start = 0;
@@ -352,8 +350,8 @@ public final class GolemTracker {
 			Scheduler.runLater(5000, () -> {
 				GolemData.save();
 				String name = Minecraft.getInstance().player != null ? Minecraft.getInstance().player.getName().getString() : "";
-				Chat.send(Chat.join(Chat.START_SEPARATOR + "\n &eWelcome to &6&lGolemUtils " + name + "&e!\n &eThis Mod is made for people who grind the End Stone Protector a lot. It has many different features and also contains some stuff for Dragons, go explore them!\n",
-						Chat.suggest("   &6[Help Menu]\n", "/golemutils help", "&eClick to type command"),
+				Chat.send(Chat.join(Chat.START_SEPARATOR + "\n &pWelcome to &u&lGolemUtils " + name + "&p!\n &pThis Mod is made for people who grind the End Stone Protector a lot. It has many different features and also contains some stuff for Dragons, go explore them!\n",
+						Chat.suggest("   &u[Help Menu]\n", "/golemutils help", "&pClick to type command"),
 						Chat.END_SEPARATOR));
 			});
 		}
@@ -551,7 +549,7 @@ public final class GolemTracker {
 		if (level == null) return;
 		double serverDay = level.getGameTime() / 20.0 / 60.0 / 20.0;
 		if (serverDay >= 32 && serverDay <= 40) {
-			Scheduler.runLater(100, () -> Chat.prefixed("This lobby might &crestart &6before the Golem spawns (Day: " + TextUtil.fixed(serverDay, 2) + ")."));
+			Scheduler.runLater(100, () -> Chat.prefixed("This lobby might &crestart &pbefore the Golem spawns (Day: " + TextUtil.fixed(serverDay, 2) + ")."));
 		}
 	}
 
@@ -805,7 +803,7 @@ public final class GolemTracker {
 		if (ign == null) return message;
 		String player = stripRank(ign).trim();
 		if (player.isEmpty() || player.contains(" ")) return message;
-		Component hoverText = Chat.text("&e" + Chat.PREFIX + " Click to pv " + player + ".");
+		Component hoverText = Chat.text("&v" + Chat.PREFIX + " Click to pv " + player + ".");
 		return message.copy().withStyle(st -> st
 				.withClickEvent(new ClickEvent.RunCommand("/pv " + player))
 				.withHoverEvent(new HoverEvent.ShowText(hoverText)));
@@ -885,11 +883,11 @@ public final class GolemTracker {
 					gCountdownToggle = false;
 					double time = Double.parseDouble(TextUtil.fixed((gCountdownStart - System.currentTimeMillis()) / 1000.0 + 20, 2));
 					if (time == 0) {
-						Chat.prefixed("Golem had &6&ono &6spawn delay.");
+						Chat.prefixed("Golem had &v&ono &pspawn delay.");
 					} else if (time < 0) {
-						Chat.prefixed("Golem spawned &6&o" + TextUtil.num(-time) + "s &6delayed.");
+						Chat.prefixed("Golem spawned &v&o" + TextUtil.num(-time) + "s &pdelayed.");
 					} else {
-						Chat.prefixed("Golem spawned &6&o" + TextUtil.num(time) + "s &6earlier.");
+						Chat.prefixed("Golem spawned &v&o" + TextUtil.num(time) + "s &pearlier.");
 					}
 					GolemData.pushHistory(data().delayTime, time, s().gloottrackerhistory);
 					GolemData.save();
@@ -936,7 +934,7 @@ public final class GolemTracker {
 		if (st.overall && st.timesinces4chat) {
 			Scheduler.runLater(99, () -> {
 				double diff = (System.currentTimeMillis() - timeSinceS4Start) / 1000.0;
-				Chat.prefixed("Time Since S4: &6&o" + Math.round(diff / 60 % 60) + "m " + Math.round(diff % 60) + "s&6.");
+				Chat.prefixed("Time Since S4: &v&o" + Math.round(diff / 60 % 60) + "m " + Math.round(diff % 60) + "s&p.");
 				GolemData.pushHistory(data().sinceS4Time, Double.parseDouble(TextUtil.fixed(diff, 1)), s().gloottrackerhistory);
 				GolemData.save();
 			});
@@ -968,7 +966,7 @@ public final class GolemTracker {
 			if (st.gfight) {
 				Scheduler.runLater(200, () -> {
 					if (gTime == null) Chat.prefixed("Golem spawn time unknown (Fight Time).");
-					else Chat.prefixed("Golem Fight took &6&o" + TextUtil.fixed(gFight, 1) + "s&6.");
+					else Chat.prefixed("Golem Fight took &v&o" + TextUtil.fixed(gFight, 1) + "s&p.");
 				});
 			}
 			Scheduler.runLater(2000, () -> gTime = null);
@@ -1005,7 +1003,7 @@ public final class GolemTracker {
 			if (st.dfight) {
 				Scheduler.runLater(200, () -> {
 					if (dTime == null) Chat.prefixed("Dragon spawn time unknown (Fight Time).");
-					else Chat.prefixed("Dragon Fight took &6&o" + TextUtil.fixed(dFight, 1) + "s&6.");
+					else Chat.prefixed("Dragon Fight took &v&o" + TextUtil.fixed(dFight, 1) + "s&p.");
 				});
 			}
 			Scheduler.runLater(2000, () -> dTime = null);
@@ -1031,9 +1029,9 @@ public final class GolemTracker {
 				if (dCountdownToggle) {
 					dCountdownToggle = false;
 					double time = Double.parseDouble(TextUtil.fixed((dCountdownStart - System.currentTimeMillis()) / 1000.0 + 9, 2));
-					if (time == 0) Chat.prefixed("Dragon had &6&ono &6spawn delay.");
-					else if (time < 0) Chat.prefixed("Dragon spawned &6&o" + TextUtil.num(-time) + "s &6delayed.");
-					else Chat.prefixed("Dragon spawned &6&o" + TextUtil.num(time) + "s &6earlier.");
+					if (time == 0) Chat.prefixed("Dragon had &v&ono &pspawn delay.");
+					else if (time < 0) Chat.prefixed("Dragon spawned &v&o" + TextUtil.num(-time) + "s &pdelayed.");
+					else Chat.prefixed("Dragon spawned &v&o" + TextUtil.num(time) + "s &pearlier.");
 				} else {
 					Chat.prefixed("Dragon spawn starttime unknown (countdown).");
 				}
@@ -1061,9 +1059,9 @@ public final class GolemTracker {
 		// DPS top 3
 		if ((gDamage || dDamage) && (gTime != null || dTime != null)) {
 			if (gDamage) {
-				gDamageArray.add("&e" + (gDamageArray.size() + 1) + ". " + Math.round(damage / 1000.0 / gFight) + "k");
+				gDamageArray.add("&v" + (gDamageArray.size() + 1) + ". " + Math.round(damage / 1000.0 / gFight) + "k");
 			} else {
-				dDamageArray.add("&e" + (dDamageArray.size() + 1) + ". " + Math.round(damage / 1000.0 / dFight) + "k");
+				dDamageArray.add("&v" + (dDamageArray.size() + 1) + ". " + Math.round(damage / 1000.0 / dFight) + "k");
 			}
 		}
 		// first place damage for drop quality
@@ -1108,11 +1106,11 @@ public final class GolemTracker {
 					if (gTime == null) return;
 					String top = String.join("\n", gDamageArray);
 					if (gYourDamageDps == 0) {
-						Chat.send(Chat.join(Chat.PREFIX + " You did no dmg to the Golem. ", Chat.hover("&6[HOVER]", "&6&lTOP 3 Golem DPS\n" + top)));
+						Chat.send(Chat.join(Chat.PREFIX + " You did no dmg to the Golem. ", Chat.hover("&u[HOVER]", "&u&lTOP 3 Golem DPS\n" + top)));
 					} else {
 						long dps = Math.round(gYourDamageDps / 1000.0 / gFight);
-						Chat.send(Chat.join(Chat.PREFIX + " You did &6&o" + dps + "k &6dps to the Golem. ",
-								Chat.hover("&6[HOVER]", "&6&lTOP 3 Golem DPS\n" + top + "\n\n&eYour DPS: " + dps + "k")));
+						Chat.send(Chat.join(Chat.PREFIX + " You did &v&o" + dps + "k &pdps to the Golem. ",
+								Chat.hover("&u[HOVER]", "&u&lTOP 3 Golem DPS\n" + top + "\n\n&vYour DPS: " + dps + "k")));
 						GolemData.pushHistory(data().dps, Math.round(gYourDamageDps / gFight), s().gloottrackerhistory);
 						GolemData.save();
 					}
@@ -1125,11 +1123,11 @@ public final class GolemTracker {
 					if (dTime == null) return;
 					String top = String.join("\n", dDamageArray);
 					if (dYourDamageDps == 0) {
-						Chat.send(Chat.join(Chat.PREFIX + " You did no dmg to the Dragon. ", Chat.hover("&6[HOVER]", "&6&lTOP 3 Dragon DPS\n" + top)));
+						Chat.send(Chat.join(Chat.PREFIX + " You did no dmg to the Dragon. ", Chat.hover("&u[HOVER]", "&u&lTOP 3 Dragon DPS\n" + top)));
 					} else {
 						long dps = Math.round(dYourDamageDps / 1000.0 / dFight);
-						Chat.send(Chat.join(Chat.PREFIX + " You did &6&o" + dps + "k &6dps to the Dragon. ",
-								Chat.hover("&6[HOVER]", "&6&lTOP 3 Dragon DPS\n" + top + "\n\n&eYour DPS: " + dps + "k")));
+						Chat.send(Chat.join(Chat.PREFIX + " You did &v&o" + dps + "k &pdps to the Dragon. ",
+								Chat.hover("&u[HOVER]", "&u&lTOP 3 Dragon DPS\n" + top + "\n\n&vYour DPS: " + dps + "k")));
 					}
 					dDamageArray.clear();
 				});
@@ -1191,7 +1189,7 @@ public final class GolemTracker {
 			int base = baseQuality(place, yourDmg);
 			long total = Math.round(base + (50 * (yourDmg / firstDmg)) + zk);
 			String hover = lootHover(total);
-			Scheduler.runLater(202, () -> Chat.send(Chat.join(Chat.PREFIX + " You have &6&o" + total + " &6loot Quality. ", Chat.hover("&6[HOVER]", hover))));
+			Scheduler.runLater(202, () -> Chat.send(Chat.join(Chat.PREFIX + " You have &v&o" + total + " &ploot Quality. ", Chat.hover("&u[HOVER]", hover))));
 		}
 		// loot tracker
 		if (st.overall && gOver0Dmg && zealots > 0) {
@@ -1247,7 +1245,7 @@ public final class GolemTracker {
 		String core = quality >= 250 ? "&a✔" : "&c✖";
 		String leg = quality >= 235 ? "&a✔" : "&c✖";
 		String epic = quality >= 220 ? "&a✔" : "&c✖";
-		return "&6&lPossible Golem Loot\n&eTier Boost Core " + core + " (250)\n&eLegendary Golem Pet " + leg + " (235)\n&eEpic Golem Pet " + epic + " (220)";
+		return "&u&lPossible Golem Loot\n&vTier Boost Core " + core + " (250)\n&vLegendary Golem Pet " + leg + " (235)\n&vEpic Golem Pet " + epic + " (220)";
 	}
 
 	/** Scans dropped item name tags after a kill to count drops. */
@@ -1281,31 +1279,50 @@ public final class GolemTracker {
 				GolemData.save();
 			} else if (!g4thDrop && name.contains("§7[Lvl 1] §5Golem")) {
 				g4thDrop = true;
+				if (s().gepicgolempetcopy) copyDrop("Epic Golem Pet", t.epicGolemPet + 1, t.epicGolemPetHistory);
 				t.epicGolemPet++;
 				t.epicGolemPetHistory.add(0, System.currentTimeMillis());
 				t.epicGolemPetHistory.add(0, t.epicGolemPet);
 				GolemData.save();
 				if (s().gepicgolempettitle) showTitle("§7[Lvl 1] §5Golem", "&e#" + t.epicGolemPet, 5, 40, 5);
-				Chat.prefixed(player + " &ehas obtained &7[Lvl 1] &5Golem&e!");
+				Chat.prefixed(player + " &phas obtained &7[Lvl 1] &5Golem&p!");
 			} else if (!g4thDrop && name.contains("§7[Lvl 1] §6Golem")) {
 				g4thDrop = true;
+				if (s().glegendarygolempetcopy) copyDrop("Legendary Golem Pet", t.legendaryGolemPet + 1, t.legendaryGolemPetHistory);
 				t.legendaryGolemPet++;
 				t.legendaryGolemPetHistory.add(0, System.currentTimeMillis());
 				t.legendaryGolemPetHistory.add(0, t.legendaryGolemPet);
 				GolemData.save();
 				if (s().glegendarygolempettitle) showTitle("§7[Lvl 1] §6Golem", "&e#" + t.legendaryGolemPet, 5, 50, 10);
-				Chat.prefixed(player + " &ehas obtained &7[Lvl 1] &6Golem&e!");
+				Chat.prefixed(player + " &phas obtained &7[Lvl 1] &6Golem&p!");
 			} else if (!g4thDrop && name.contains("§6Tier Boost Core")) {
 				g4thDrop = true;
+				if (s().gtierboostcorecopy) copyDrop("Tier Boost Core", t.tierBoostCore + 1, t.tierBoostCoreHistory);
 				t.tierBoostCore++;
 				t.tierBoostCoreHistory.add(0, System.currentTimeMillis());
 				t.tierBoostCoreHistory.add(0, t.tierBoostCore);
 				GolemData.save();
 				if (s().gtierboostcoretitle) showTitle("§6Tier Boost Core", "&e#" + t.tierBoostCore, 5, 80, 15);
-				Chat.prefixed(player + " &ehas obtained &6Tier Boost Core&e!");
+				Chat.prefixed(player + " &phas obtained &6Tier Boost Core&p!");
 			}
 		}
 		if (gEndStoneRose && gEnchantedEndStone && gCrystalFragment && g4thDrop) gScanLoot = false;
+	}
+
+	/**
+	 * Copies a plain-text drop message to the clipboard, e.g.
+	 * "RNG DROP! Tier Boost Core #3 (2d 3h 4m 5s since the last one)", and says so in chat.
+	 * Call it before the new drop is added to the history, so the history still holds the previous drop.
+	 *
+	 * @param item    drop name as it should appear in the message
+	 * @param number  this drop's number (count including this drop)
+	 * @param history the drop's history ([count, timestamp, ...], newest first), without this drop yet
+	 */
+	private static void copyDrop(String item, long number, List<Long> history) {
+		boolean known = history.size() >= 2 && history.get(0) != null && history.get(0) != 0 && history.get(1) != null;
+		String text = "RNG DROP! " + item + " #" + number + (known ? " (" + HudRenderer.since(history.get(1)) + " since the last one)" : "");
+		Minecraft.getInstance().keyboardHandler.setClipboard(text);
+		Chat.prefixed("Copied &v" + text + "&p to your clipboard.");
 	}
 
 	/**

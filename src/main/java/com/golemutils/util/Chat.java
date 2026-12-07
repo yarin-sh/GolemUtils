@@ -27,14 +27,29 @@ public final class Chat {
 	private Chat() {}
 
 	/**
+	 * Expands the GolemUtils purple shorthand codes into their hex codes:
+	 * "&amp;p" = {@link Palette#CHAT_LIGHT} (body), "&amp;v" = {@link Palette#CHAT_VALUE} (values),
+	 * "&amp;u" = {@link Palette#CHAT_ACCENT} (accents). These letters are not Minecraft codes.
+	 *
+	 * @param text text with '&amp;' codes
+	 * @return the text with the shorthand codes replaced
+	 */
+	private static String expandPurple(String text) {
+		if (!text.contains("&p") && !text.contains("&v") && !text.contains("&u")) return text;
+		return text.replace("&p", Palette.CHAT_LIGHT).replace("&v", Palette.CHAT_VALUE).replace("&u", Palette.CHAT_ACCENT);
+	}
+
+	/**
 	 * Creates a text component from '&amp;'-coded text. Besides the normal codes it understands
 	 * "&amp;#rrggbb" hex colors: the text after one is drawn in that color until the next hex code
-	 * (a normal color code in between still wins).
+	 * (a normal color code in between still wins), and the purple shorthand codes "&amp;p", "&amp;v"
+	 * and "&amp;u" (see {@link #expandPurple}).
 	 *
 	 * @param text text with '&amp;' codes
 	 * @return the component
 	 */
 	public static MutableComponent text(String text) {
+		text = expandPurple(text);
 		if (!text.contains("&#")) return Component.literal(TextUtil.color(text));
 		MutableComponent root = Component.empty();
 		var m = HEX.matcher(text);

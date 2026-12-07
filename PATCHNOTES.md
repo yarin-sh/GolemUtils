@@ -20,6 +20,7 @@ The first release of GolemUtils, a mod for players who grind the End Stone Prote
 ## Loot tracker
 - An on-screen tracker for kills, last hits, damage, DPS, placements, fight times, Zealots, Runecrafting XP, Bits, End Stone Roses, Enchanted End Stone, Crystal Fragments, Epic and Legendary Golem pets, and Tier Boost Cores.
 - Drop rates and "time since last" for the rare drops, plus a title on screen when you get one.
+- **Copy drops** (**Loot Tracker → Copy Drops**): one switch each for Tier Boost Core, Legendary Golem Pet and Epic Golem Pet (all off by default). When you get that drop, a line like `RNG DROP! Tier Boost Core #3 (2d 3h 4m 5s since the last one)` is copied to your clipboard, ready to paste. Chat tells you what was copied. The "since the last one" part is left out when there's no earlier drop on record.
 - `/golemutils loottracker` shows your stats and history, and lets you edit or reset any value.
 
 ## Settings
@@ -29,7 +30,7 @@ The first release of GolemUtils, a mod for players who grind the End Stone Prote
   - A search box at the top (Ctrl+F, or just start typing) searches every category.
   - Switches, sliders, selectors (left click for next, right click for back), hex color fields, and Move / Test buttons.
   - Changes apply right away and are saved when you close the screen with ESC.
-- A purple look across the settings screen, the Edit HUD screen and chat messages (#6a329f, #601f9e, #522081).
+- A purple look across the settings screen, the Edit HUD screen and chat (#6a329f, #601f9e, #522081). Every chat message and chat hover uses shades of purple: light purple for text, pale lavender for values and a brighter purple for titles and buttons. Green and red still mark on/off, and rare drops keep their rarity colors.
 - `/gu` is a short alias for `/golemutils`, e.g. `/gu prefire suggest`.
 
 ## Edit HUD
@@ -66,7 +67,7 @@ Everything is under `/golemutils prefire`, and the settings are in **Prefire Spo
 - A cyan **AIM** cube in the sky shows where to look so your arrows fall on the Golem spawn. It updates from wherever you stand.
 - The predicted **arrow arc** is drawn from you to the spawn point.
 - A **HUD aim helper** under the crosshair shows how far to turn (e.g. `Aim ↑0.8° →0.3°`) and turns green at "Aim OK". The arrow's flight time shows below it.
-- **Arrow speed** setting: the aim uses Minecraft 1.8.9 arrow physics. Raise it if arrows land short, and lower it if they land long.
+- **Arrow speed** setting: the aim uses Minecraft 1.8.9 arrow physics. The default (3.0) and the side arrow angle (5.5°) were measured with a Terminator on Hypixel, so no setup is needed. Raise it if arrows land short, and lower it if they land long.
 
 ### Stage 5 shoot timer
 - Shows "Ragnarock in Xs", then "RAGNAROCK – shoot in Xs", then "SHOOT!".
@@ -83,16 +84,8 @@ Everything is under `/golemutils prefire`, and the settings are in **Prefire Spo
 - It also lets go when you switch items or your aim drifts more than 1°. Whether it's on is remembered between restarts.
 - ⚠ It changes your mouse input. Use it at your own risk.
 
-### Arrow calibration
-- `/golemutils prefire calibrate` starts recording your own arrows. Stand still and shoot high arcs at open, flat ground, and let the arrows land and come to rest.
-- After each shot, chat shows the launch speed, each arrow's angle compared to your aim (the Terminator's 3-arrow spread), and how far it landed from the prediction.
-- Run it again to stop and see a summary with an **[Apply]** button that sets the arrow speed for you. With 3 or more landings it uses where the arrows actually landed (more reliable). Otherwise it uses the launch speed.
-- **[Apply]** also sets the **Side arrow angle** when shots with 3 arrows were measured.
-- `calibrate status` shows the summary again, `calibrate apply` applies it, and `calibrate reset` clears the shots.
-- Read-only: it only watches arrows your client already sees.
-
 ### All 3 Terminator arrows
-- Settings in **Prefire Spots → Finding Spots**: **Aim for all 3 Terminator arrows** (on by default) and **Side arrow angle** (default 5.5°, measured).
+- Settings in **Prefire Spots → Finding Spots**: **Aim for all 3 Terminator arrows** (on by default) and **Side arrow angle** (default 5.5°, measured on Hypixel).
 - The side arrows land further to the side the further you stand from the spawn. With this setting on, suggested and auto spots favour distances where all 3 arrows land inside the Golem's hitbox (about 6 blocks or closer at 5.5°), and the side arcs must be clear of blocks too.
 - Suggestions in chat say "all 3 arrows hit" or "side arrows miss".
 - The two side arcs are drawn next to the main arc, slightly dimmer.

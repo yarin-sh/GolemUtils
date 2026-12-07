@@ -1,0 +1,51 @@
+# Builds the mod and publishes a GitHub Release with the jar attached.
+#
+# Runs when a version tag is pushed, e.g.:
+#   git tag v1.0.1
+#   git push origin v1.0.1
+# The tag must match "version" in gradle.properties (v1.0.1 <-> version=1.0.1), otherwise the run fails
+# before anything is published. The release text is taken from PATCHNOTES.md.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write # needed to create the release and upload the jar
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches the mod version
+        run: |
+          mod_version=$(grep -E '^version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          if [ "v${mod_version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match version=${mod_version} in gradle.properties"
+            exit 1
+          fi
+          echo "MOD_VERSION=${mod_version}" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build
+        run: |
+          chmod +x gradlew
+          ./gradlew build
+
+      - name: Publish the release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: GolemUtils ${{ github.ref_name }}
+          body_path: PATCHNOTES.md
+          files: build/libs/golemutils-${{ env.MOD_VERSION }}.jar
+          fail_on_unmatched_files: true

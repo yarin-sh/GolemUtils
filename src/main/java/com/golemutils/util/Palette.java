@@ -26,6 +26,10 @@ public final class Palette {
 	public static final String CHAT_PRIMARY = "&#6a329f";
 	/** Chat code for {@link #DARK}. */
 	public static final String CHAT_DARK = "&#522081";
-	/** Chat code for {@link #LIGHT}. */
+	/** Chat code for {@link #LIGHT}: the body text of chat messages. */
 	public static final String CHAT_LIGHT = "&#b48edb";
+	/** Chat code for values in chat messages (numbers, names, commands): a pale lavender that stands out from the body. */
+	public static final String CHAT_VALUE = "&#e2d1f7";
+	/** Chat code for accents in chat messages (bullets, titles, [HOVER]-style buttons): readable on the dark chat background. */
+	public static final String CHAT_ACCENT = "&#9b6bd1";
 }

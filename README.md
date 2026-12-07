@@ -24,6 +24,8 @@ A client-side Fabric mod for **Hypixel SkyBlock** players who grind the **End St
 ### Loot tracker
 An on-screen panel that tracks kills, last hits, damage and DPS, your placements, fight / delay / since-Stage-4 times, Zealots, Runecrafting XP, Bits, End Stone Roses, Enchanted End Stone, Crystal Fragments, Epic and Legendary Golem pets, and Tier Boost Cores. It shows rates and "time since last" for the rare drops. Every line can be turned on or off, and rare drops show a title on screen.
 
+**Copy drops** *(off by default)*. Turn it on separately for Tier Boost Cores, Legendary Golem pets and Epic Golem pets. When you get that drop, a line like `RNG DROP! Tier Boost Core #3 (2d 3h 4m 5s since the last one)` is copied to your clipboard, ready to paste.
+
 ### Prefire tools
 - **Prefire spots.** Save the block you stand on for each statue and it gets highlighted, with a `PREFIRE` label.
 - **Spawn point recording.** The mod records where the Golem actually appears for each statue, either automatically the first time you see it spawn, or by hand with `mark`.
@@ -31,7 +33,7 @@ An on-screen panel that tracks kills, last hits, damage and DPS, your placements
 - **Auto prefire spot.** Shows the best spot (or your saved one) whenever you're within 30 blocks of the active statue.
 - **Aim helper.** A marker in the sky shows where to look, along with the predicted arrow arc (and the side arrows' arcs). Under your crosshair it shows how far to turn (`Aim ↑0.8° →0.3°`) and the arrow's flight time.
 - **Stage 5 shoot timer:** "Ragnarock in Xs", then "RAGNAROCK – shoot in Xs", then "SHOOT!", with a warning when arrows would land too early.
-- **Arrow calibration.** Measures your real arrows (launch speed, Terminator spread angle, landing error) and can apply the results to the aim settings for you. It only reads what your client already sees.
+- **Measured defaults.** The arrow speed (3.0) and the Terminator side arrow angle (5.5°) were measured with real arrows on Hypixel, so the aim works without any setup.
 - **Aim lock** *(off by default)*. Holds your mouse on the prefire angle while you hold one of your chosen items. Left and right click still work.
 
 > ⚠️ **Aim lock changes your mouse input.** Hypixel's rules restrict mods that aim or move for you. Using it is at your own risk.
@@ -51,7 +53,7 @@ An on-screen panel that tracks kills, last hits, damage and DPS, your placements
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) for Minecraft **26.2**.
 2. Put **Fabric API** in your `mods` folder.
-3. Put the GolemUtils `.jar` in your `mods` folder. (See [Building](#building) if there's no release yet.)
+3. Download the latest `golemutils-<version>.jar` from [Releases](https://github.com/yarin-sh/GolemUtils/releases/latest) and put it in your `mods` folder. (Or [build it yourself](#building).)
 4. *(Optional)* Add **Mod Menu** to get a settings button in the mod list.
 5. Start the game, join SkyBlock, and run `/golemutils`.
 
@@ -88,7 +90,6 @@ An on-screen panel that tracks kills, last hits, damage and DPS, your placements
 | `/golemutils prefire suggest [spot]` | Finds spots to stand with a clear arrow arc |
 | `/golemutils prefire next` / `accept` / `cancel` | Shows the next suggestion / saves it / removes the suggestions |
 | `/golemutils prefire auto` | Turns the auto prefire spot on or off |
-| `/golemutils prefire calibrate [apply\|reset\|status]` | Starts or stops arrow calibration, applies or clears it, or shows the results |
 | `/golemutils prefire lock` | Turns the aim lock on or off |
 | `/golemutils prefire lock add [id]` / `remove <id>` / `list` | Edits the lock items (`add` with no ID adds the item you're holding) |
 
@@ -125,7 +126,7 @@ The project uses Fabric Loom with Gradle 9.8. Mod Menu is only needed to compile
 ## Notes
 
 - This is a client-only mod. It only reads what your client already shows you (blocks, entities, chat, scoreboard, tab list) and doesn't send anything to the server. The one exception is aim lock, which blocks your mouse movement while it's active.
-- The prefire aim uses Minecraft 1.8.9 arrow physics, so it's an estimate. Use the arrow speed setting, or `prefire calibrate`, to fine-tune it.
+- The prefire aim uses Minecraft 1.8.9 arrow physics, so it's an estimate. The defaults were measured on Hypixel; use the arrow speed setting to fine-tune it if your arrows land short or long.
 - The Golem's hitbox is assumed to be the same size as an iron golem's, but that hasn't been confirmed.
 - See [`PATCHNOTES.md`](PATCHNOTES.md) for what changed in each version.
 

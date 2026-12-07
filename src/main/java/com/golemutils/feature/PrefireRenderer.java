@@ -498,10 +498,6 @@ public final class PrefireRenderer {
 		int x = g.guiWidth() / 2;
 		int y = g.guiHeight() / 2 + 12;
 
-		if (ArrowCalibrator.active()) {
-			centered(g, font, "Calibrating arrows: " + ArrowCalibrator.volleys() + " shots (stand still, shoot high arcs)", x, y, AIM_COLOR);
-			y += 10;
-		}
 		if (aimLocked) {
 			centered(g, font, "AIM LOCKED", x, y, WARN);
 			y += 10;

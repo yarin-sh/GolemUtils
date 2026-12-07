@@ -63,8 +63,8 @@ public final class SpawnRecorder {
 				how = "1 block under its name tag (no mob found under it)";
 			}
 			save(name, point);
-			Chat.prefixed("Recorded the Golem spawn point for &e" + name + "&6 at &e" + fmt(point) + "&6 (" + how
-					+ "). Use &e/golemutils prefire mark&6 to correct it.");
+			Chat.prefixed("Recorded the Golem spawn point for &v" + name + "&p at &v" + fmt(point) + "&p (" + how
+					+ "). Use &v/golemutils prefire mark&p to correct it.");
 			return;
 		}
 	}

@@ -128,7 +128,7 @@ public final class Settings {
 	public boolean prefiretimer = true;
 	@Opt(name = "Start shooting (seconds before spawn)", category = "Aim Helper", sub = "Shoot Timer", desc = "When the SHOOT cue starts (default 7). Ragnarock cue comes 3s earlier", min = 1, max = 20)
 	public int prefireshoottime = 7;
-	@Opt(name = "Arrow speed (x0.1 blocks/tick)", category = "Aim Helper", sub = "Aim", desc = "Arrow launch speed used for aiming. 30 = full charge bow (Minecraft 1.8.9 arrow physics). Raise if arrows land short, lower if long", min = 15, max = 50)
+	@Opt(name = "Arrow speed (x0.1 blocks/tick)", category = "Aim Helper", sub = "Aim", desc = "Arrow launch speed used for aiming. 30 = full charge Terminator (measured on Hypixel). Raise if arrows land short, lower if long", min = 15, max = 50)
 	public int prefirearrowspeed = 30;
 	@Opt(name = "Auto record Golem spawn point", category = "Prefire Spots", sub = "Finding Spots", desc = "Saves where the Golem appears for each statue the first time you see it spawn")
 	public boolean prefireautorecord = true;
@@ -136,7 +136,7 @@ public final class Settings {
 			desc = "Prefers spots close enough that the two side arrows also hit the Golem, and checks their arcs for blocks too. Also draws the side arrows' arcs")
 	public boolean prefirethreearrows = true;
 	@Opt(name = "Side arrow angle", category = "Prefire Spots", sub = "Finding Spots",
-			desc = "Angle of the side arrows from your aim (a Terminator measured about 5.5°). /golemutils prefire calibrate apply sets it",
+			desc = "Angle of the side arrows from your aim (default 5.5°, measured from a Terminator on Hypixel)",
 			min = 0, max = 150, tenths = true, suffix = "°")
 	public int prefirespread = 55;
 	@Opt(name = "Color for prefire spot", category = "Prefire Spots", sub = "Marker", desc = "Pick a color!", color = true)
@@ -172,6 +172,12 @@ public final class Settings {
 	public boolean glegendarygolempettitle = true;
 	@Opt(name = "Epic Golem Pet Title", category = "Loot Tracker", sub = "Drop Titles", desc = "Display a Title when dropping a Epic Golem")
 	public boolean gepicgolempettitle = true;
+	@Opt(name = "Copy Tier Boost Core drops", category = "Loot Tracker", sub = "Copy Drops", desc = "Copies a drop message (with the drop number and time since the last one) to your clipboard when you drop a Core")
+	public boolean gtierboostcorecopy = false;
+	@Opt(name = "Copy Legendary Golem Pet drops", category = "Loot Tracker", sub = "Copy Drops", desc = "Copies a drop message (with the drop number and time since the last one) to your clipboard when you drop a Legendary Golem")
+	public boolean glegendarygolempetcopy = false;
+	@Opt(name = "Copy Epic Golem Pet drops", category = "Loot Tracker", sub = "Copy Drops", desc = "Copies a drop message (with the drop number and time since the last one) to your clipboard when you drop an Epic Golem")
+	public boolean gepicgolempetcopy = false;
 
 	@Opt(name = "Golem Loot Tracker Toggle", category = "Loot Tracker", sub = "Display", desc = "Shows your Golem drops")
 	public boolean gloottracker = true;
