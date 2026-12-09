@@ -132,4 +132,4 @@ The project uses Fabric Loom with Gradle 9.8. Mod Menu is only needed to compile
 
 ## License
 
-[MIT](LICENSE) © 2026 Yarin Shmuely | j4cy
+[MIT](LICENSE) © 2026 j4cy

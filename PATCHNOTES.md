@@ -1,4 +1,4 @@
-# Next update (not released yet)
+# GolemUtils 1.1.0
 
 ## Cleaner settings
 - 8 categories instead of 13: **General**, **HUD**, **Loot Tracker** (now with the Golem Stats lines), **Sounds and Alerts** (drop sounds and alerts), **Combat** (prefire spots, aim helper, aim lock), **Statue and Boss Bar**, **Dragon** and **Utilities**.
