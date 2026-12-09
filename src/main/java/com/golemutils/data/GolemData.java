@@ -47,6 +47,25 @@ public final class GolemData {
 		}
 	}
 
+	/** A personal best value and when it was set. */
+	public static final class PersonalBest {
+		/** The best value. */
+		@SerializedName("Value") public double value;
+		/** When it was set (epoch milliseconds), 0 if unknown (filled in from older history). */
+		@SerializedName("Time") public long time;
+
+		public PersonalBest() {}
+
+		/**
+		 * @param value the best value
+		 * @param time  when it was set (epoch ms), 0 if unknown
+		 */
+		public PersonalBest(double value, long time) {
+			this.value = value;
+			this.time = time;
+		}
+	}
+
 	/** Loot tracker counters and histories. Lists are newest-first. */
 	public static final class LootTracker extends Pos {
 		@SerializedName("Kills") public long kills = 0;
@@ -74,6 +93,13 @@ public final class GolemData {
 		@SerializedName("Legendary_Golem_Pet_History") public List<Long> legendaryGolemPetHistory = new ArrayList<>();
 		@SerializedName("Tier_Boost_Core") public long tierBoostCore = 0;
 		@SerializedName("Tier_Boost_Core_History") public List<Long> tierBoostCoreHistory = new ArrayList<>();
+		@SerializedName("Protection_Book") public long protectionBook = 0;
+		@SerializedName("Protection_Book_History") public List<Long> protectionBookHistory = new ArrayList<>();
+		/** Color code ("&amp;x") of the book's name tag the last time one dropped; "&amp;9" until then. */
+		/** No longer used (the book is shown in chroma); kept so old data files still load the same. */
+		@SerializedName("Protection_Book_Color") public String protectionBookColor = "&9";
+		/** Personal bests by key (see {@code PersonalBests.KINDS}). */
+		@SerializedName("Personal_Bests") public Map<String, PersonalBest> personalBests = new LinkedHashMap<>();
 
 		public LootTracker() {
 			super(150, 60);
@@ -142,6 +168,9 @@ public final class GolemData {
 		if (t.epicGolemPetHistory == null) t.epicGolemPetHistory = new ArrayList<>();
 		if (t.legendaryGolemPetHistory == null) t.legendaryGolemPetHistory = new ArrayList<>();
 		if (t.tierBoostCoreHistory == null) t.tierBoostCoreHistory = new ArrayList<>();
+		if (t.personalBests == null) t.personalBests = new LinkedHashMap<>();
+		if (t.protectionBookHistory == null) t.protectionBookHistory = new ArrayList<>();
+		if (t.protectionBookColor == null || !t.protectionBookColor.matches("&[0-9a-f]")) t.protectionBookColor = "&9";
 	}
 
 	/**

@@ -147,6 +147,8 @@ public final class GolemTracker {
 	private static boolean gEnchantedEndStone;
 	private static boolean gCrystalFragment;
 	private static boolean g4thDrop;
+	/** True once this fight's Protection VII Book was counted. */
+	private static boolean gProtBook;
 
 	// countdowns
 	public static boolean gCountdownToggle;
@@ -339,6 +341,7 @@ public final class GolemTracker {
 		gEnchantedEndStone = false;
 		gCrystalFragment = false;
 		g4thDrop = false;
+		gProtBook = false;
 	}
 
 	/** Shows the welcome / update message once you are in SkyBlock. */
@@ -961,6 +964,7 @@ public final class GolemTracker {
 			if (gTime != null) {
 				gFight = (System.currentTimeMillis() - gTime) / 1000.0;
 				GolemData.pushHistory(data().fightTime, Double.parseDouble(TextUtil.fixed(gFight, 1)), st.gloottrackerhistory);
+				PersonalBests.submit(PersonalBests.FIGHT, Double.parseDouble(TextUtil.fixed(gFight, 1)));
 				GolemData.save();
 			}
 			if (st.gfight) {
@@ -1112,6 +1116,7 @@ public final class GolemTracker {
 						Chat.send(Chat.join(Chat.PREFIX + " You did &v&o" + dps + "k &pdps to the Golem. ",
 								Chat.hover("&u[HOVER]", "&u&lTOP 3 Golem DPS\n" + top + "\n\n&vYour DPS: " + dps + "k")));
 						GolemData.pushHistory(data().dps, Math.round(gYourDamageDps / gFight), s().gloottrackerhistory);
+						PersonalBests.submit(PersonalBests.DPS, gYourDamageDps / gFight);
 						GolemData.save();
 					}
 					gDamageArray.clear();
@@ -1154,6 +1159,7 @@ public final class GolemTracker {
 				gEnchantedEndStone = false;
 				gCrystalFragment = false;
 				g4thDrop = false;
+				gProtBook = false;
 				gScanLoot = true;
 				gScanLootUntil = System.currentTimeMillis() + 5000;
 
@@ -1161,6 +1167,8 @@ public final class GolemTracker {
 				GolemData.pushHistory(t.damage, damage, st.gloottrackerhistory);
 				int p = Integer.parseInt(pos);
 				t.position = p;
+				PersonalBests.submit(PersonalBests.DAMAGE, damage);
+				PersonalBests.submit(PersonalBests.POSITION, p);
 				while (t.positionHistory.size() < p) t.positionHistory.add(null);
 				Integer prev = t.positionHistory.get(p - 1);
 				t.positionHistory.set(p - 1, prev == null ? 1 : prev + 1);
@@ -1188,6 +1196,7 @@ public final class GolemTracker {
 			double firstDmg = gFirstPlaceDamage == null ? 0 : Double.parseDouble(gFirstPlaceDamage);
 			int base = baseQuality(place, yourDmg);
 			long total = Math.round(base + (50 * (yourDmg / firstDmg)) + zk);
+			PersonalBests.submit(PersonalBests.QUALITY, total);
 			String hover = lootHover(total);
 			Scheduler.runLater(202, () -> Chat.send(Chat.join(Chat.PREFIX + " You have &v&o" + total + " &ploot Quality. ", Chat.hover("&u[HOVER]", hover))));
 		}
@@ -1265,22 +1274,27 @@ public final class GolemTracker {
 			// toLegacy puts "§r" before every colored piece; drop it so multi-color names like
 			// "§7[Lvl 1] §5Golem" match.
 			String name = nameOf(e).replace("§r", "");
+			if (!gProtBook && protectionBook(name, t)) continue;
 			if (!gEndStoneRose && name.contains("§9End Stone Rose")) {
 				gEndStoneRose = true;
 				t.endstoneRose++;
+				DropSounds.onDrop(DropSounds.Drop.END_STONE_ROSE);
 				GolemData.save();
 			} else if (!gEnchantedEndStone && name.contains("§aEnchanted End Stone")) {
 				gEnchantedEndStone = true;
 				t.enchantedEndStone += stackSize(name);
+				DropSounds.onDrop(DropSounds.Drop.ENCHANTED_END_STONE);
 				GolemData.save();
 			} else if (!gCrystalFragment && name.contains("§5Crystal Fragment")) {
 				gCrystalFragment = true;
 				t.crystalFragment += stackSize(name);
+				DropSounds.onDrop(DropSounds.Drop.CRYSTAL_FRAGMENT);
 				GolemData.save();
 			} else if (!g4thDrop && name.contains("§7[Lvl 1] §5Golem")) {
 				g4thDrop = true;
 				if (s().gepicgolempetcopy) copyDrop("Epic Golem Pet", t.epicGolemPet + 1, t.epicGolemPetHistory);
 				t.epicGolemPet++;
+				DropSounds.onDrop(DropSounds.Drop.EPIC_PET);
 				t.epicGolemPetHistory.add(0, System.currentTimeMillis());
 				t.epicGolemPetHistory.add(0, t.epicGolemPet);
 				GolemData.save();
@@ -1290,6 +1304,7 @@ public final class GolemTracker {
 				g4thDrop = true;
 				if (s().glegendarygolempetcopy) copyDrop("Legendary Golem Pet", t.legendaryGolemPet + 1, t.legendaryGolemPetHistory);
 				t.legendaryGolemPet++;
+				DropSounds.onDrop(DropSounds.Drop.LEGENDARY_PET);
 				t.legendaryGolemPetHistory.add(0, System.currentTimeMillis());
 				t.legendaryGolemPetHistory.add(0, t.legendaryGolemPet);
 				GolemData.save();
@@ -1299,6 +1314,7 @@ public final class GolemTracker {
 				g4thDrop = true;
 				if (s().gtierboostcorecopy) copyDrop("Tier Boost Core", t.tierBoostCore + 1, t.tierBoostCoreHistory);
 				t.tierBoostCore++;
+				DropSounds.onDrop(DropSounds.Drop.TIER_BOOST_CORE);
 				t.tierBoostCoreHistory.add(0, System.currentTimeMillis());
 				t.tierBoostCoreHistory.add(0, t.tierBoostCore);
 				GolemData.save();
@@ -1307,6 +1323,31 @@ public final class GolemTracker {
 			}
 		}
 		if (gEndStoneRose && gEnchantedEndStone && gCrystalFragment && g4thDrop) gScanLoot = false;
+	}
+
+	/**
+	 * Counts a Protection VII Book drop (added to the Golem loot table in a Hypixel update). Matches a
+	 * name tag containing "Protection VII" or "Enchanted Book" (the Golem drops no other books). It is
+	 * shown in chroma (rainbow) text.
+	 *
+	 * @param name name tag with '§' codes ("§r" already removed)
+	 * @param t    the loot tracker
+	 * @return true if it was the book
+	 */
+	private static boolean protectionBook(String name, GolemData.LootTracker t) {
+		String plain = TextUtil.strip(name);
+		if (!plain.contains("Protection VII") && !plain.contains("Enchanted Book")) return false;
+		gProtBook = true;
+		if (s().gprotbookcopy) copyDrop("Protection VII Book", t.protectionBook + 1, t.protectionBookHistory);
+		t.protectionBook++;
+		DropSounds.onDrop(DropSounds.Drop.PROTECTION_BOOK);
+		t.protectionBookHistory.add(0, System.currentTimeMillis());
+		t.protectionBookHistory.add(0, t.protectionBook);
+		GolemData.save();
+		if (s().gprotbooktitle) showTitle("&zProtection VII", "&e#" + t.protectionBook, 5, 60, 10);
+		String player = Minecraft.getInstance().player != null ? Minecraft.getInstance().player.getName().getString() : "";
+		Chat.prefixed(player + " &phas obtained &zProtection VII Book&p!");
+		return true;
 	}
 
 	/**

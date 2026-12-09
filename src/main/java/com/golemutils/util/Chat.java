@@ -22,7 +22,7 @@ public final class Chat {
 	public static final String END_SEPARATOR = Palette.CHAT_DARK + "&m-------------------------------------------------------------&r";
 
 	/** A hex color code in chat text: "&amp;#rrggbb". */
-	private static final java.util.regex.Pattern HEX = java.util.regex.Pattern.compile("&#([0-9a-fA-F]{6})");
+	private static final java.util.regex.Pattern HEX = java.util.regex.Pattern.compile("&#([0-9a-fA-F]{6})|&r");
 
 	private Chat() {}
 
@@ -40,16 +40,51 @@ public final class Chat {
 	}
 
 	/**
+	 * Expands the chroma code "&amp;z" (SkyHanni style rainbow text): every letter after it, up to the
+	 * next '&amp;' code, gets its own hex color from a rainbow that slides along the text over time.
+	 * Text that is drawn every frame (the HUD) therefore animates; chat and titles keep the colors
+	 * of the moment they were made.
+	 *
+	 * @param text text with '&amp;' codes
+	 * @return the text with each chroma letter turned into "&amp;#rrggbb" + letter
+	 */
+	private static String expandChroma(String text) {
+		if (!text.contains("&z")) return text;
+		StringBuilder sb = new StringBuilder();
+		double shift = (System.currentTimeMillis() % 4000L) / 4000.0;
+		int i = 0;
+		while (i < text.length()) {
+			if (!text.startsWith("&z", i)) {
+				sb.append(text.charAt(i++));
+				continue;
+			}
+			i += 2;
+			int n = 0;
+			while (i < text.length() && text.charAt(i) != '&') {
+				char c = text.charAt(i++);
+				if (c != ' ') {
+					float hue = (float) ((n * 0.02 - shift) % 1.0 + 1.0) % 1f;
+					sb.append(String.format("&#%06x", java.awt.Color.HSBtoRGB(hue, 0.55f, 1f) & 0xFFFFFF));
+				}
+				sb.append(c);
+				n++;
+			}
+		}
+		return sb.toString();
+	}
+
+	/**
 	 * Creates a text component from '&amp;'-coded text. Besides the normal codes it understands
 	 * "&amp;#rrggbb" hex colors: the text after one is drawn in that color until the next hex code
-	 * (a normal color code in between still wins), and the purple shorthand codes "&amp;p", "&amp;v"
-	 * and "&amp;u" (see {@link #expandPurple}).
+	 * or "&amp;r" (a normal color code in between still wins), the chroma code "&amp;z" (see
+	 * {@link #expandChroma}) and the purple shorthand codes "&amp;p", "&amp;v" and "&amp;u" (see
+	 * {@link #expandPurple}).
 	 *
 	 * @param text text with '&amp;' codes
 	 * @return the component
 	 */
 	public static MutableComponent text(String text) {
-		text = expandPurple(text);
+		text = expandChroma(expandPurple(text));
 		if (!text.contains("&#")) return Component.literal(TextUtil.color(text));
 		MutableComponent root = Component.empty();
 		var m = HEX.matcher(text);
@@ -57,6 +92,12 @@ public final class Chat {
 		Integer color = null;
 		while (m.find()) {
 			appendPart(root, text.substring(last, m.start()), color);
+			if (m.group(1) == null) {
+				// "&r" ends the hex color; the code itself stays in the next part to reset formatting.
+				color = null;
+				last = m.start();
+				continue;
+			}
 			color = Integer.parseInt(m.group(1), 16);
 			last = m.end();
 		}

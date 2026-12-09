@@ -1,7 +1,10 @@
 package com.golemutils.config;
 
+import com.golemutils.feature.DropSounds;
 import com.golemutils.feature.GolemTracker;
 import com.golemutils.feature.HudEditScreen;
+import com.golemutils.feature.PersonalBests;
+import com.golemutils.util.Chat;
 import com.golemutils.feature.PrefireRenderer;
 import com.golemutils.util.Palette;
 import com.golemutils.util.TextUtil;
@@ -32,7 +35,13 @@ import java.util.function.IntConsumer;
  * The GolemUtils settings screen: a dark panel with a category sidebar, a search box and a
  * scrollable list of collapsible groups. Everything is generated from the {@link Opt} annotations in
  * {@link Settings}: switches for booleans, sliders / selectors / color fields for ints and an
- * editable list for {@code List<String>}. "Move" and "Test" buttons are added to their groups.
+ * editable list for {@code List<String>}.
+ *
+ * <p>To keep it calm: every row is one line (its description shows when you hover it), extra
+ * options ({@link Opt#more()}) fold out under an arrow on the option above them and only while that
+ * option is on, switches marked {@link Opt#chip()} are small toggle chips, sound switches carry
+ * their sound selector ({@link Opt#inline()}) and a Test button in the same row, and options whose
+ * {@link Opt#parent()} switch is off are hidden. Searching shows every match as a plain row.
  *
  * <p>Changes apply immediately and are saved to disk when the screen closes.
  */
@@ -44,6 +53,10 @@ public final class ConfigScreen extends Screen {
 	private static final int SIDEBAR = 0xFF15151B;
 	private static final int ROW = 0xFF1C1C24;
 	private static final int ROW_HOVER = 0xFF23232D;
+	/** Background of fold-out (extra) option rows. */
+	private static final int CHILD_ROW = 0xFF18181F;
+	/** Background of a chip that is on. */
+	private static final int CHIP_ON = 0xFF3A1F5C;
 	private static final int BORDER = 0xFF2C2C38;
 	/** Brand color for fills (bars, buttons, focus borders). */
 	private static final int ACCENT = Palette.PRIMARY;
@@ -66,6 +79,16 @@ public final class ConfigScreen extends Screen {
 	private static final int CONTROL_W = 112;
 	private static final int GROUP_H = 20;
 	private static final int GAP = 3;
+	/** Height of a one-line row (without the gap). */
+	private static final int ROW_H = 20;
+	/** Chip height and line spacing. */
+	private static final int CHIP_H = 14, CHIP_LINE = 17;
+	/** Width of the sound selector inside a row. */
+	private static final int INLINE_W = 96;
+	/** Width of a Test button inside a row. */
+	private static final int TEST_W = 32;
+	/** How long (ms) the mouse must rest on a row before its description shows. */
+	private static final long TIP_DELAY = 450;
 
 	// GLFW key codes.
 	private static final int KEY_ESCAPE = 256;
@@ -80,10 +103,10 @@ public final class ConfigScreen extends Screen {
 	 *
 	 * @param name  row name
 	 * @param desc  row description
-	 * @param label text on the button
+	 * @param label text on the button (can change, e.g. "Confirm?")
 	 * @param run   what clicking does; gets this screen
 	 */
-	private record Action(String name, String desc, String label, Consumer<Screen> run) {}
+	private record Action(String name, String desc, java.util.function.Supplier<String> label, Consumer<Screen> run) {}
 
 	/**
 	 * One row: either a setting ({@code field} + {@code opt}) or an {@link Action}.
@@ -112,13 +135,26 @@ public final class ConfigScreen extends Screen {
 	}
 
 	/**
-	 * A line in the content list: a group header ({@code item == null}) or an item.
+	 * A line in the content list: a group header ({@code header != null}), a row of chips
+	 * ({@code chips != null}) or one item.
 	 *
 	 * @param header header text (headers only)
 	 * @param key    "Category/Group" used for collapsing, or null if the header can't collapse
-	 * @param item   the item (items only)
+	 * @param item   the item (item rows only)
+	 * @param chips  the chip switches (chip rows only)
+	 * @param child  true for a fold-out (extra) option, drawn indented
 	 */
-	private record Entry(String header, String key, Item item) {}
+	private record Entry(String header, String key, Item item, List<Item> chips, boolean child) {
+		/** @return a group header */
+		static Entry header(String text, String key) {
+			return new Entry(text, key, null, null, false);
+		}
+
+		/** @return an item row */
+		static Entry row(Item item, boolean child) {
+			return new Entry(null, null, item, null, child);
+		}
+	}
 
 	/**
 	 * A clickable area recorded while drawing; clicks are matched against last frame's hotspots.
@@ -150,13 +186,22 @@ public final class ConfigScreen extends Screen {
 	 */
 	private record SliderDrag(Field field, Opt opt, int trackX, int trackW) {}
 
+	/** Options whose extra options are folded out (field names); kept while the game runs. */
+	private static final Set<String> EXPANDED = new HashSet<>();
 	/** Collapsed groups ("Category/Group"); kept while the game runs. */
 	private static final Set<String> COLLAPSED = new HashSet<>();
 	/** Last selected category index; kept while the game runs. */
 	private static int selected;
+	/** Until when the "Reset personal bests" button waits for its confirming second click. */
+	private static long pbResetArmedUntil;
 
 	private final Screen parent;
 	private final Map<String, Map<String, List<Item>>> tree = new LinkedHashMap<>();
+	/** Extra ({@link Opt#more()}) options of each option, in display order. */
+	private final Map<Item, List<Item>> children = new HashMap<>();
+	/** Row the mouse is over this frame, the one it was over before, and since when. */
+	private Item hoverNow, hoverLast;
+	private long hoverSince;
 	private final List<String> categories = new ArrayList<>();
 	private final List<Hotspot> hotspots = new ArrayList<>();
 	private final Map<Field, TextField> colorFields = new HashMap<>();
@@ -165,6 +210,8 @@ public final class ConfigScreen extends Screen {
 	private final String version;
 	private TextField focused;
 	private SliderDrag dragging;
+	/** Open color picker popup, or null. */
+	private ColorPicker picker;
 	private double scroll, smoothScroll, sideScroll;
 	private String lastQuery = "";
 	/** X of the click being handled (for starting a slider drag). */
@@ -194,8 +241,13 @@ public final class ConfigScreen extends Screen {
 		this.version = FabricLoader.getInstance().getModContainer("golemutils")
 				.map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("");
 		for (String cat : Settings.CATEGORIES) tree.put(cat, new LinkedHashMap<>());
+		for (String key : Settings.GROUP_ORDER) {
+			String[] k = key.split("/", 2);
+			tree.computeIfAbsent(k[0], c -> new LinkedHashMap<>()).put(k[1], new ArrayList<>());
+		}
 		for (Field f : Settings.optionFields()) {
 			Opt opt = f.getAnnotation(Opt.class);
+			if (opt.hidden()) continue;
 			tree.computeIfAbsent(opt.category(), k -> new LinkedHashMap<>())
 					.computeIfAbsent(opt.sub(), k -> new ArrayList<>())
 					.add(new Item(opt.category(), opt.sub(), f, opt, null));
@@ -206,6 +258,16 @@ public final class ConfigScreen extends Screen {
 			if (groups == null || !groups.containsKey(key[1])) continue;
 			for (Action a : e.getValue()) groups.get(key[1]).add(new Item(key[0], key[1], null, null, a));
 		}
+		for (var groups : tree.values()) {
+			groups.values().removeIf(List::isEmpty);
+			for (List<Item> items : groups.values()) {
+				Item owner = null;
+				for (Item it : items) {
+					if (it.opt != null && it.opt.more() && owner != null) children.computeIfAbsent(owner, k -> new ArrayList<>()).add(it);
+					else owner = it;
+				}
+			}
+		}
 		tree.values().removeIf(Map::isEmpty);
 		categories.addAll(tree.keySet());
 		if (selected >= categories.size()) selected = 0;
@@ -213,54 +275,41 @@ public final class ConfigScreen extends Screen {
 	}
 
 	/**
-	 * The "Move" and "Test" buttons for each group.
+	 * Buttons shown as rows in a group.
 	 *
 	 * @return map of "Category/Group" to its buttons
 	 */
 	private static Map<String, List<Action>> actions() {
 		Map<String, List<Action>> map = new LinkedHashMap<>();
-		move(map, "HUD/Location", "location", "Location text");
-		move(map, "HUD/Stage", "stage", "Stage text");
-		move(map, "HUD/Countdown", "golemcountdown", "Golem Countdown text");
-		move(map, "HUD/Time Since Stage 4", "sinces4", "Since Stage 4 text");
-		move(map, "Loot Tracker/Display", "golemloottracker", "Golem Loot Tracker");
-		move(map, "Dragon/Countdown", "dragoncountdown", "Dragon Countdown text");
-		test(map, "Alerts/Stage 4", "Stage 4 sound", GolemTracker::stage4Sound);
-		test(map, "Alerts/Stage 5", "Stage 5 sound", GolemTracker::stage5Sound);
-		test(map, "Alerts/Before Spawn", "Spawn alert sound", GolemTracker::spawnAlertSound);
-		test(map, "Alerts/Scheduled Update", "Reboot sound", GolemTracker::rebootSound);
-		test(map, "Alerts/Game Update", "Update sound", GolemTracker::updateSound);
+		map.computeIfAbsent("Loot Tracker/Personal bests", k -> new ArrayList<>()).add(new Action("Reset personal bests",
+				"Clears all your personal bests (click twice). /gu pb reset <kind> clears just one",
+				() -> System.currentTimeMillis() < pbResetArmedUntil ? "Confirm?" : "Reset", s -> {
+					if (System.currentTimeMillis() < pbResetArmedUntil) {
+						pbResetArmedUntil = 0;
+						PersonalBests.reset("all");
+						Chat.prefixed("Reset all personal bests.");
+					} else {
+						pbResetArmedUntil = System.currentTimeMillis() + 3000;
+					}
+				}));
 		return map;
 	}
 
-	/**
-	 * Adds a "Move" button that opens the Edit HUD screen and returns here afterwards.
-	 *
-	 * @param map     button map
-	 * @param key     "Category/Group"
-	 * @param element HUD element id (kept so each group names its own text)
-	 * @param what    what is moved, for the label
-	 */
-	private static void move(Map<String, List<Action>> map, String key, String element, String what) {
-		map.computeIfAbsent(key, k -> new ArrayList<>()).add(new Action("Position", "Drag the " + what + " to where you want it",
-				"Move", s -> {
-					Settings.save();
-					Minecraft.getInstance().gui.setScreen(new HudEditScreen(s));
-				}));
-	}
-
-	/**
-	 * Adds a "Test" button that plays a sound with the saved volume.
-	 *
-	 * @param map   button map
-	 * @param key   "Category/Group"
-	 * @param what  sound name, for the label
-	 * @param sound plays the sound
-	 */
-	private static void test(Map<String, List<Action>> map, String key, String what, Runnable sound) {
-		map.computeIfAbsent(key, k -> new ArrayList<>()).add(new Action(what, "Plays it with the saved volume", "Test",
-				s -> sound.run()));
-	}
+	/** Test buttons drawn inside a sound switch's row, by the switch's field name. */
+	private static final Map<String, Runnable> TESTS = Map.ofEntries(
+			Map.entry("stage4sound", GolemTracker::stage4Sound),
+			Map.entry("stage5sound", GolemTracker::stage5Sound),
+			Map.entry("spawnalertsound", GolemTracker::spawnAlertSound),
+			Map.entry("sreboots", GolemTracker::rebootSound),
+			Map.entry("ureboots", GolemTracker::updateSound),
+			Map.entry("pbsound", DropSounds::testPersonalBest),
+			Map.entry("dstbc", () -> DropSounds.test(DropSounds.Drop.TIER_BOOST_CORE)),
+			Map.entry("dslegpet", () -> DropSounds.test(DropSounds.Drop.LEGENDARY_PET)),
+			Map.entry("dsepicpet", () -> DropSounds.test(DropSounds.Drop.EPIC_PET)),
+			Map.entry("dscrystal", () -> DropSounds.test(DropSounds.Drop.CRYSTAL_FRAGMENT)),
+			Map.entry("dsees", () -> DropSounds.test(DropSounds.Drop.ENCHANTED_END_STONE)),
+			Map.entry("dsrose", () -> DropSounds.test(DropSounds.Drop.END_STONE_ROSE)),
+			Map.entry("dsprot", () -> DropSounds.test(DropSounds.Drop.PROTECTION_BOOK)));
 
 	// ------------------------------------------------------------------ drawing
 
@@ -295,6 +344,7 @@ public final class ConfigScreen extends Screen {
 		drawHeader(g, mouseX, mouseY);
 		drawSidebar(g, mouseX, mouseY);
 		drawContent(g, mouseX, mouseY);
+		if (picker != null) picker.render(g, font, mouseX, mouseY);
 	}
 
 	/**
@@ -392,15 +442,24 @@ public final class ConfigScreen extends Screen {
 			g.centeredText(font, "No settings match \"" + search.text + "\"", cx + cw / 2, cy + 20, DIM);
 		}
 		int y = cy - (int) Math.round(smoothScroll);
+		hoverNow = null;
 		for (Entry e : entries) {
 			int h = height(e);
 			if (y + h > cy && y < cy + ch) {
-				if (e.item == null) drawGroup(g, e, y, mx, my);
-				else drawItem(g, e.item, y, h, mx, my);
+				if (e.header != null) drawGroup(g, e, y, mx, my);
+				else if (e.chips != null) drawChips(g, e, y, mx, my);
+				else drawItem(g, e, y, h, mx, my);
 			}
 			y += h;
 		}
 		g.disableScissor();
+		if (hoverNow != hoverLast) {
+			hoverLast = hoverNow;
+			hoverSince = System.currentTimeMillis();
+		}
+		if (hoverNow != null && picker == null && dragging == null && System.currentTimeMillis() - hoverSince > TIP_DELAY) {
+			drawTip(g, hoverNow.desc(), mx, my);
+		}
 
 		if (total > ch) {
 			int barX = cx + cw - 3;
@@ -437,70 +496,76 @@ public final class ConfigScreen extends Screen {
 	}
 
 	/**
-	 * Draws one setting or button card with its control.
+	 * Draws one setting or button as a one-line row with its control on the right. Rows with extra
+	 * options get a fold-out arrow on the left; sound switches get their selector and Test button.
 	 *
 	 * @param g  graphics
-	 * @param it the item
+	 * @param e  the row
 	 * @param y  top
 	 * @param h  height including the gap below
 	 * @param mx mouse x
 	 * @param my mouse y
 	 */
-	private void drawItem(GuiGraphicsExtractor g, Item it, int y, int h, int mx, int my) {
-		int x1 = cx + 2, x2 = cx + cw - 6, y2 = y + h - GAP;
+	private void drawItem(GuiGraphicsExtractor g, Entry e, int y, int h, int mx, int my) {
+		Item it = e.item;
+		int x1 = cx + 2 + (e.child ? 12 : 0), x2 = cx + cw - 6, y2 = y + h - GAP;
 		boolean hover = inside(mx, my, x1, y, x2, y2) && my >= cy && my < cy + ch;
-		roundRect(g, x1, y, x2, y2, hover ? ROW_HOVER : ROW);
-
-		int textW = descWidth(it);
-		g.text(font, font.plainSubstrByWidth(it.name(), textW), cx + 10, y + 6, TEXT, false);
-		List<FormattedCharSequence> lines = descLines(it);
-		for (int i = 0; i < lines.size(); i++) g.text(font, lines.get(i), cx + 10, y + 17 + i * 10, DIM, false);
-
-		int textEnd = y + textBlock(it);
-		int ccy = y + (textBlock(it) + 7) / 2;
+		if (hover) hoverNow = it;
+		roundRect(g, x1, y, x2, y2, hover ? ROW_HOVER : e.child ? CHILD_ROW : ROW);
+		int ccy = y + ROW_H / 2;
 		int right = x2 - 8;
+
+		boolean canOpen = !searching() && children.containsKey(it) && ownerOn(it);
+		boolean open = canOpen && EXPANDED.contains(key(it));
+		int nameX = x1 + 8;
+		if (canOpen) nameX += 9;
+		int nameW = Math.max(30, right - controlWidth(it) - 8 - nameX);
+		g.text(font, font.plainSubstrByWidth(it.name(), nameW), nameX, ccy - 4, e.child ? 0xFFC8C8D2 : TEXT, false);
 
 		if (it.action != null) {
 			int bx1 = right - 56;
-			button(g, bx1, ccy - 7, right, ccy + 7, it.action.label, mx, my);
+			button(g, bx1, ccy - 7, right, ccy + 7, it.action.label.get(), mx, my);
 			addHot(bx1, ccy - 7, right, ccy + 7, true, b -> it.action.run.accept(this));
+			drawArrow(g, it, canOpen, open, x1, y, y2, mx, my);
 			return;
 		}
 		Field f = it.field;
 		Opt o = it.opt;
 		if (f.getType() == boolean.class) {
+			addHot(x1, y, x2, y2, true, b -> set(f, !getBool(f)));
 			boolean v = getBool(f);
 			int sx2 = right, sx1 = right - 26;
 			roundRect(g, sx1, ccy - 6, sx2, ccy + 6, v ? ON : OFF);
 			int kx = v ? sx2 - 11 : sx1 + 1;
 			roundRect(g, kx, ccy - 5, kx + 10, ccy + 5, WHITE);
-			addHot(x1, y, x2, y2, true, b -> set(f, !getBool(f)));
+			int left = sx1 - 6;
+			Field sel = o.inline().isEmpty() ? null : field(o.inline());
+			if (sel != null) {
+				drawSelector(g, sel, left - INLINE_W, left, ccy, mx, my);
+				left -= INLINE_W + 4;
+			}
+			Runnable test = TESTS.get(f.getName());
+			if (test != null) {
+				button(g, left - TEST_W, ccy - 7, left, ccy + 7, "Test", mx, my);
+				addHot(left - TEST_W, ccy - 7, left, ccy + 7, true, b -> test.run());
+			}
 		} else if (it.isList()) {
-			drawList(g, it, textEnd, mx, my);
+			drawList(g, it, y + 15, mx, my);
 		} else if (o.color()) {
 			int v = getInt(f);
 			int sw1 = right - 14;
 			g.fill(sw1 - 1, ccy - 8, right + 1, ccy + 8, BORDER);
 			g.fill(sw1, ccy - 7, right, ccy + 7, 0xFF000000 | v);
+			int anchorY = ccy + 8;
+			addHot(sw1 - 1, ccy - 8, right + 1, ccy + 8, true, b ->
+					picker = new ColorPicker(getInt(f), right, anchorY, width, height, c -> set(f, c)));
 			TextField t = colorField(f);
 			if (t != focused) t.text = String.format(Locale.ROOT, "%08X", v);
 			t.setBounds(sw1 - 6 - 74, ccy - 7, 74, 14);
 			t.render(g, mx, my, t == focused);
 			addHot(t.x, t.y, t.x + t.w, t.y + t.h, true, b -> focus(t));
 		} else if (o.options().length > 0) {
-			String[] labels = o.options();
-			int v = Math.max(0, Math.min(labels.length - 1, getInt(f)));
-			int bx1 = right - CONTROL_W;
-			boolean bh = inside(mx, my, bx1, ccy - 7, right, ccy + 7);
-			roundRect(g, bx1, ccy - 7, right, ccy + 7, bh ? BUTTON_HOVER : BUTTON);
-			g.text(font, "‹", bx1 + 5, ccy - 4, DIM, false);
-			g.text(font, "›", right - 9, ccy - 4, DIM, false);
-			String label = font.plainSubstrByWidth(labels[v], CONTROL_W - 24);
-			g.centeredText(font, label, (bx1 + right) / 2, ccy - 4, TEXT);
-			addHot(bx1, ccy - 7, right, ccy + 7, true, b -> {
-				int n = labels.length;
-				set(f, ((getInt(f) + (b == 1 ? -1 : 1)) % n + n) % n);
-			});
+			drawSelector(g, f, right - CONTROL_W, right, ccy, mx, my);
 		} else {
 			int v = getInt(f);
 			int trackW = 76, trackX = right - trackW;
@@ -518,6 +583,144 @@ public final class ConfigScreen extends Screen {
 				applySlider(lastClickX);
 			});
 		}
+		drawArrow(g, it, canOpen, open, x1, y, y2, mx, my);
+	}
+
+	/**
+	 * Draws the fold-out arrow of a row that has extra options, and makes it clickable.
+	 *
+	 * @param g       graphics
+	 * @param it      the row's item
+	 * @param canOpen whether the row shows an arrow
+	 * @param open    whether its extra options are showing
+	 * @param x1      row left
+	 * @param y       row top
+	 * @param y2      row bottom
+	 * @param mx      mouse x
+	 * @param my      mouse y
+	 */
+	private void drawArrow(GuiGraphicsExtractor g, Item it, boolean canOpen, boolean open, int x1, int y, int y2, int mx, int my) {
+		if (!canOpen) return;
+		boolean h = inside(mx, my, x1, y, x1 + 16, y2);
+		g.text(font, open ? "▾" : "▸", x1 + 6, y + ROW_H / 2 - 4, h ? WHITE : ACCENT_TEXT, false);
+		addHot(x1, y, x1 + 16, y2, true, b -> {
+			if (!EXPANDED.remove(key(it))) EXPANDED.add(key(it));
+		});
+	}
+
+	/**
+	 * Draws a ‹ value › selector for an int setting with options; left click goes forward, right
+	 * click back.
+	 *
+	 * @param g   graphics
+	 * @param f   the int field (its {@link Opt#options()} are the choices)
+	 * @param bx1 left
+	 * @param bx2 right
+	 * @param ccy vertical center
+	 * @param mx  mouse x
+	 * @param my  mouse y
+	 */
+	private void drawSelector(GuiGraphicsExtractor g, Field f, int bx1, int bx2, int ccy, int mx, int my) {
+		String[] labels = f.getAnnotation(Opt.class).options();
+		int v = Math.max(0, Math.min(labels.length - 1, getInt(f)));
+		boolean bh = inside(mx, my, bx1, ccy - 7, bx2, ccy + 7);
+		roundRect(g, bx1, ccy - 7, bx2, ccy + 7, bh ? BUTTON_HOVER : BUTTON);
+		g.text(font, "‹", bx1 + 5, ccy - 4, DIM, false);
+		g.text(font, "›", bx2 - 9, ccy - 4, DIM, false);
+		String label = font.plainSubstrByWidth(labels[v], bx2 - bx1 - 24);
+		g.centeredText(font, label, (bx1 + bx2) / 2, ccy - 4, TEXT);
+		addHot(bx1, ccy - 7, bx2, ccy + 7, true, b -> {
+			int n = labels.length;
+			set(f, ((getInt(f) + (b == 1 ? -1 : 1)) % n + n) % n);
+		});
+	}
+
+	/**
+	 * Draws a row of toggle chips (small switches that wrap onto more lines).
+	 *
+	 * @param g  graphics
+	 * @param e  the chip row
+	 * @param y  top
+	 * @param mx mouse x
+	 * @param my mouse y
+	 */
+	private void drawChips(GuiGraphicsExtractor g, Entry e, int y, int mx, int my) {
+		List<int[]> pos = toggleLayout(e.chips, cx + 2, y, cw - 8);
+		for (int i = 0; i < e.chips.size(); i++) {
+			Item it = e.chips.get(i);
+			int[] p = pos.get(i);
+			boolean on = getBool(it.field);
+			boolean h = inside(mx, my, p[0], p[1], p[0] + p[2], p[1] + CHIP_H) && my >= cy && my < cy + ch;
+			if (h) hoverNow = it;
+			roundRect(g, p[0], p[1], p[0] + p[2], p[1] + CHIP_H, on ? (h ? Palette.DARK : CHIP_ON) : (h ? ROW_HOVER : ROW));
+			g.text(font, it.name(), p[0] + 5, p[1] + 3, on ? Settings.VALUE : DIM, false);
+			addHot(p[0], p[1], p[0] + p[2], p[1] + CHIP_H, true, b -> set(it.field, !getBool(it.field)));
+		}
+	}
+
+	/**
+	 * Positions toggle chips left to right, wrapping into new lines.
+	 *
+	 * @param items  the chip switches
+	 * @param startX left edge
+	 * @param startY top edge
+	 * @param maxW   available width
+	 * @return one {x, y, width} per chip
+	 */
+	private List<int[]> toggleLayout(List<Item> items, int startX, int startY, int maxW) {
+		List<int[]> out = new ArrayList<>();
+		int x = startX, y = startY;
+		for (Item it : items) {
+			int w = Math.min(maxW, font.width(it.name()) + 10);
+			if (x + w > startX + maxW && x > startX) {
+				x = startX;
+				y += CHIP_LINE;
+			}
+			out.add(new int[]{x, y, w});
+			x += w + 4;
+		}
+		return out;
+	}
+
+	/**
+	 * Draws a description box next to the mouse.
+	 *
+	 * @param g    graphics
+	 * @param text the description (nothing is drawn when empty)
+	 * @param mx   mouse x
+	 * @param my   mouse y
+	 */
+	private void drawTip(GuiGraphicsExtractor g, String text, int mx, int my) {
+		if (text == null || text.isEmpty()) return;
+		List<FormattedCharSequence> lines = font.split(FormattedText.of(text), 200);
+		int w = 0;
+		for (FormattedCharSequence l : lines) w = Math.max(w, font.width(l));
+		int h = lines.size() * 10 + 6;
+		int x = Math.min(mx + 10, width - w - 10), y = my + 12;
+		if (y + h > height - 4) y = my - h - 4;
+		g.fill(x - 1, y - 1, x + w + 9, y + h + 1, ACCENT);
+		g.fill(x, y, x + w + 8, y + h, 0xF0101016);
+		for (int i = 0; i < lines.size(); i++) g.text(font, lines.get(i), x + 4, y + 4 + i * 10, TEXT, false);
+	}
+
+	/**
+	 * @param it a row
+	 * @return width of its control (and inline selector / Test button), for trimming the name
+	 */
+	private int controlWidth(Item it) {
+		if (it.action != null) return 56;
+		Field f = it.field;
+		Opt o = it.opt;
+		if (f.getType() == boolean.class) {
+			int w = 26;
+			if (!o.inline().isEmpty()) w += 6 + INLINE_W;
+			if (TESTS.containsKey(f.getName())) w += 6 + TEST_W;
+			return w;
+		}
+		if (it.isList()) return 0;
+		if (o.color()) return 100;
+		if (o.options().length > 0) return CONTROL_W;
+		return 130;
 	}
 
 	/**
@@ -606,10 +809,55 @@ public final class ConfigScreen extends Screen {
 
 	// ------------------------------------------------------------------ layout
 
+	/** @return true while the search box has text */
+	private boolean searching() {
+		return !search.text.isBlank();
+	}
+
+	/**
+	 * @param it a row
+	 * @return the key its fold-out state is kept under
+	 */
+	private static String key(Item it) {
+		return it.field != null ? it.field.getName() : it.action.name();
+	}
+
+	/**
+	 * @param it a row with extra options
+	 * @return false if it is a switch that is off (its extra options then do nothing and stay hidden)
+	 */
+	private static boolean ownerOn(Item it) {
+		return it.field == null || it.field.getType() != boolean.class || getBool(it.field);
+	}
+
+	/**
+	 * @param it a row
+	 * @return false if its {@link Opt#parent()} switch is off
+	 */
+	private static boolean parentOn(Item it) {
+		if (it.opt == null || it.opt.parent().isEmpty()) return true;
+		Field p = field(it.opt.parent());
+		return p == null || getBool(p);
+	}
+
+	/**
+	 * Looks up a settings field by name.
+	 *
+	 * @param name field name
+	 * @return the field, or null if there is none
+	 */
+	private static Field field(String name) {
+		try {
+			return Settings.class.getField(name);
+		} catch (NoSuchFieldException e) {
+			return null;
+		}
+	}
+
 	/**
 	 * The lines to show: the selected category's groups, or every match when searching.
 	 *
-	 * @return headers and items in display order
+	 * @return headers, chip rows and item rows in display order
 	 */
 	private List<Entry> entries() {
 		List<Entry> out = new ArrayList<>();
@@ -619,9 +867,28 @@ public final class ConfigScreen extends Screen {
 			String cat = categories.get(selected);
 			for (var group : tree.get(cat).entrySet()) {
 				String key = cat + "/" + group.getKey();
-				out.add(new Entry(group.getKey(), key, null));
+				int start = out.size();
+				out.add(Entry.header(group.getKey(), key));
 				if (COLLAPSED.contains(key)) continue;
-				for (Item it : group.getValue()) out.add(new Entry(null, null, it));
+				List<Item> chips = null;
+				for (Item it : group.getValue()) {
+					if (it.opt != null && it.opt.more()) continue; // shown under its owner
+					if (!parentOn(it)) continue;
+					if (it.opt != null && it.opt.chip()) {
+						if (chips == null) {
+							chips = new ArrayList<>();
+							out.add(new Entry(null, null, null, chips, false));
+						}
+						chips.add(it);
+						continue;
+					}
+					chips = null;
+					out.add(Entry.row(it, false));
+					if (EXPANDED.contains(key(it)) && ownerOn(it)) {
+						for (Item c : children.getOrDefault(it, List.of())) if (parentOn(c)) out.add(Entry.row(c, true));
+					}
+				}
+				if (out.size() == start + 1) out.remove(start); // every option hidden: drop the header too
 			}
 			return out;
 		}
@@ -633,50 +900,26 @@ public final class ConfigScreen extends Screen {
 					if (hay.contains(q)) hits.add(it);
 				}
 				if (hits.isEmpty()) continue;
-				out.add(new Entry(cat.getKey() + " › " + group.getKey(), null, null));
-				for (Item it : hits) out.add(new Entry(null, null, it));
+				out.add(Entry.header(cat.getKey() + " › " + group.getKey(), null));
+				for (Item it : hits) out.add(Entry.row(it, false));
 			}
 		}
 		return out;
 	}
 
 	/**
-	 * @param e a header or item
-	 * @return its height in pixels, including the gap below items
+	 * @param e a header, chip row or item row
+	 * @return its height in pixels, including the gap below
 	 */
 	private int height(Entry e) {
-		if (e.item == null) return GROUP_H;
+		if (e.header != null) return GROUP_H;
+		if (e.chips != null) {
+			List<int[]> pos = toggleLayout(e.chips, 0, 0, cw - 8);
+			return pos.get(pos.size() - 1)[1] + CHIP_H + GAP + 1;
+		}
 		Item it = e.item;
-		int h = textBlock(it) + 7;
-		if (it.isList()) h += 5 + chipsHeight(getList(it.field)) + 5 + 14;
-		return h + GAP;
-	}
-
-	/**
-	 * @param it an item
-	 * @return height of the name and description block, from the card top
-	 */
-	private int textBlock(Item it) {
-		int lines = descLines(it).size();
-		return 6 + 9 + (lines == 0 ? 0 : 2 + lines * 10);
-	}
-
-	/**
-	 * @param it an item
-	 * @return the description wrapped to the space left of the control
-	 */
-	private List<FormattedCharSequence> descLines(Item it) {
-		if (it.desc().isEmpty()) return List.of();
-		return font.split(FormattedText.of(it.desc()), descWidth(it));
-	}
-
-	/**
-	 * @param it an item
-	 * @return width available for the name and description
-	 */
-	private int descWidth(Item it) {
-		int full = cw - 6 - 20;
-		return it.isList() ? full : Math.max(60, full - CONTROL_W - 12);
+		if (it.isList()) return 15 + 5 + chipsHeight(getList(it.field)) + 5 + 14 + 7 + GAP;
+		return ROW_H + GAP;
 	}
 
 	/** @return width available for list chips and the list input row */
@@ -743,6 +986,12 @@ public final class ConfigScreen extends Screen {
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		double x = event.x(), y = event.y();
 		lastClickX = x;
+		// While the color picker is open, clicks go to it; clicking elsewhere closes it.
+		if (picker != null) {
+			if (picker.contains(x, y)) picker.click(x, y);
+			else picker = null;
+			return true;
+		}
 		// Any click takes the focus away (committing the field); clicking a field focuses it again.
 		focus(null);
 		for (int i = hotspots.size() - 1; i >= 0; i--) {
@@ -757,6 +1006,10 @@ public final class ConfigScreen extends Screen {
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
+		if (picker != null && picker.dragging()) {
+			picker.release();
+			return true;
+		}
 		if (dragging != null) {
 			dragging = null;
 			return true;
@@ -766,6 +1019,10 @@ public final class ConfigScreen extends Screen {
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (picker != null && picker.dragging()) {
+			picker.drag(event.x(), event.y());
+			return true;
+		}
 		if (dragging != null) {
 			applySlider(event.x());
 			return true;
@@ -775,6 +1032,7 @@ public final class ConfigScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+		picker = null; // the swatch it belongs to moves away
 		if (x < px + SIDEBAR_W) sideScroll -= vertical * 18;
 		else scroll -= vertical * 30;
 		return true;
@@ -783,6 +1041,10 @@ public final class ConfigScreen extends Screen {
 	@Override
 	public boolean keyPressed(KeyEvent event) {
 		int key = event.key();
+		if (picker != null && key == KEY_ESCAPE) {
+			picker = null;
+			return true;
+		}
 		if (focused != null) {
 			if (key == KEY_ESCAPE) {
 				focus(null);
@@ -918,6 +1180,10 @@ public final class ConfigScreen extends Screen {
 		return id != null ? id : PrefireRenderer.minecraftId(stack);
 	}
 
+	/**
+	 * @param f a boolean settings field
+	 * @return its value
+	 */
 	private static boolean getBool(Field f) {
 		try {
 			return f.getBoolean(Settings.INSTANCE);
