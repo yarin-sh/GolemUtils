@@ -3,6 +3,7 @@ package com.golemutils;
 import com.golemutils.command.Commands;
 import com.golemutils.config.Settings;
 import com.golemutils.data.GolemData;
+import com.golemutils.feature.PersonalBests;
 import com.golemutils.feature.GolemTracker;
 import com.golemutils.feature.HudRenderer;
 import com.golemutils.feature.WorldTextRenderer;
@@ -33,6 +34,7 @@ public final class GolemUtils implements ClientModInitializer {
 	public void onInitializeClient() {
 		Settings.load();
 		GolemData.load();
+		PersonalBests.backfill();
 
 		ClientTickEvents.END_CLIENT_TICK.register(GolemTracker::tick);
 

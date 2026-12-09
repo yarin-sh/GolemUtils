@@ -6,6 +6,7 @@ import com.golemutils.data.GolemData;
 import com.golemutils.feature.GolemTracker;
 import com.golemutils.feature.HudRenderer;
 import com.golemutils.feature.HudEditScreen;
+import com.golemutils.feature.PersonalBests;
 import com.golemutils.feature.PrefireFinder;
 import com.golemutils.feature.PrefireRenderer;
 import com.golemutils.feature.SpawnRecorder;
@@ -39,12 +40,12 @@ public final class Commands {
 	/** Splits command arguments on whitespace. */
 	private static final String SPACES = "\\s+";
 
-	private static final List<String> HELP = List.of("move", "lootcalc", "loottracker", "prefire", "settings", "help");
+	private static final List<String> HELP = List.of("move", "pb", "lootcalc", "loottracker", "prefire", "settings", "help");
 	private static final List<String> PREFIRE = List.of("set", "clear", "clearall", "list", "suggest", "next", "accept", "cancel", "mark", "unmark", "auto", "lock");
 	private static final List<String> LOOTTRACKER = List.of("stats", "history", "add", "set", "reset", "help");
-	private static final List<String> HISTORY = List.of("damage", "dps", "position", "sinces4time", "delaytime", "fighttime", "epicgolempet", "legendarygolempet", "tierboostcore");
-	private static final List<String> ADDSET = List.of("kills", "lasthits", "position", "zealots", "runecraftingxp", "bits", "endstonerose", "enchantedendstone", "crystalfragment", "epicgolempet", "legendarygolempet", "tierboostcore");
-	private static final List<String> RESET = List.of("all", "kills", "sincekill", "lasthits", "sincelasthit", "damage", "dps", "position", "positionhistory", "sinces4time", "delaytime", "fighttime", "zealots", "runecraftingxp", "bits", "endstonerose", "enchantedendstone", "crystalfragment", "epicgolempet", "epicgolempethistory", "legendarygolempet", "legendarygolempethistory", "tierboostcore", "tierboostcorehistory");
+	private static final List<String> HISTORY = List.of("damage", "dps", "position", "sinces4time", "delaytime", "fighttime", "epicgolempet", "legendarygolempet", "tierboostcore", "protectionbook");
+	private static final List<String> ADDSET = List.of("kills", "lasthits", "position", "zealots", "runecraftingxp", "bits", "endstonerose", "enchantedendstone", "crystalfragment", "epicgolempet", "legendarygolempet", "tierboostcore", "protectionbook");
+	private static final List<String> RESET = List.of("all", "kills", "sincekill", "lasthits", "sincelasthit", "damage", "dps", "position", "positionhistory", "sinces4time", "delaytime", "fighttime", "zealots", "runecraftingxp", "bits", "endstonerose", "enchantedendstone", "crystalfragment", "epicgolempet", "epicgolempethistory", "legendarygolempet", "legendarygolempethistory", "tierboostcore", "tierboostcorehistory", "protectionbook", "protectionbookhistory");
 
 	/**
 	 * Registers all client commands.
@@ -97,6 +98,7 @@ public final class Commands {
 			return switch (a0) {
 				case "lootcalc" -> List.of("help");
 				case "loottracker" -> LOOTTRACKER;
+				case "pb" -> List.of("reset");
 				case "prefire" -> PREFIRE;
 				default -> List.of();
 			};
@@ -109,6 +111,11 @@ public final class Commands {
 		}
 		if (args.length == 4 && a0.equals("prefire") && args[1].equalsIgnoreCase("lock") && args[2].equalsIgnoreCase("remove")) {
 			return List.copyOf(Settings.INSTANCE.aimlockitems);
+		}
+		if (args.length == 3 && a0.equals("pb") && args[1].equalsIgnoreCase("reset")) {
+			List<String> keys = new ArrayList<>(List.of("all"));
+			for (PersonalBests.Kind k : PersonalBests.KINDS) keys.add(k.key());
+			return keys;
 		}
 		if (args.length == 3 && a0.equals("loottracker")) {
 			return switch (args[1].toLowerCase()) {
@@ -128,6 +135,24 @@ public final class Commands {
 	 */
 	public static void openScreen(Supplier<Screen> screen) {
 		Scheduler.runLater(0, () -> Minecraft.getInstance().gui.setScreen(screen.get()));
+	}
+
+	/**
+	 * {@code /golemutils pb [reset <kind|all>]}: lists or clears personal bests.
+	 *
+	 * @param a1 "reset" or null
+	 * @param a2 what to reset (a kind key such as "dps", or "all")
+	 */
+	private static void personalBests(String a1, String a2) {
+		if (a1 == null) {
+			PersonalBests.print();
+		} else if (a1.equals("reset") && a2 != null && PersonalBests.reset(a2)) {
+			Chat.prefixed("Reset personal best: &v" + a2);
+		} else {
+			List<String> keys = new ArrayList<>(List.of("all"));
+			for (PersonalBests.Kind k : PersonalBests.KINDS) keys.add(k.key());
+			Chat.prefixed("Usage: &v/golemutils pb &por &v/golemutils pb reset <" + String.join("/", keys) + ">");
+		}
 	}
 
 	/**
@@ -158,6 +183,7 @@ public final class Commands {
 			case "lootcalc" -> lootCalc(args);
 			case "loottracker" -> lootTracker(a1, a2, a3);
 			case "prefire" -> prefire(a1, a2, a3);
+			case "pb" -> personalBests(a1, a2);
 			default -> defaultHelp();
 		}
 	}
@@ -484,6 +510,7 @@ public final class Commands {
 					case "epicgolempet" -> history(a3, t.epicGolemPetHistory, a2, "Epic Golem Pets", true);
 					case "legendarygolempet" -> history(a3, t.legendaryGolemPetHistory, a2, "Legendary Golem Pets", true);
 					case "tierboostcore" -> history(a3, t.tierBoostCoreHistory, a2, "Tier Boost Cores", true);
+				case "protectionbook" -> history(a3, t.protectionBookHistory, a2, "Protection VII Books", true);
 					default -> { }
 				}
 			}
@@ -511,6 +538,7 @@ public final class Commands {
 					case "epicgolempet" -> t.epicGolemPet = modify(add, value, t.epicGolemPet, "Epic Golem Pets");
 					case "legendarygolempet" -> t.legendaryGolemPet = modify(add, value, t.legendaryGolemPet, "Legendary Golem Pets");
 					case "tierboostcore" -> t.tierBoostCore = modify(add, value, t.tierBoostCore, "Tier Boost Cores");
+				case "protectionbook" -> t.protectionBook = modify(add, value, t.protectionBook, "Protection VII Books");
 					default -> { }
 				}
 				GolemData.save();
@@ -567,6 +595,8 @@ public final class Commands {
 			case "legendarygolempethistory" -> new R(t.legendaryGolemPetHistory::clear, "Reset Legendary Golem Pet History.");
 			case "tierboostcore" -> new R(() -> t.tierBoostCore = 0, "Reset Tier Boost Core count.");
 			case "tierboostcorehistory" -> new R(t.tierBoostCoreHistory::clear, "Reset Tier Boost Core History.");
+			case "protectionbook" -> new R(() -> t.protectionBook = 0, "Reset Protection VII Book count.");
+			case "protectionbookhistory" -> new R(t.protectionBookHistory::clear, "Reset Protection VII Book History.");
 			default -> null;
 		};
 		if (r != null) {
@@ -677,6 +707,7 @@ public final class Commands {
 		Chat.send(Chat.join(Chat.START_SEPARATOR + "\n",
 				Chat.suggest(" &c• &v/golemutils\n   &7&o- Open the Settings menu.\n", "/golemutils", "&pClick to copy into chat."),
 				Chat.suggest(" &c• &v/golemutils move\n   &7&o- Move, resize and hide the HUD texts.\n", "/golemutils move", "&pClick to copy into chat."),
+				Chat.suggest(" &c• &v/golemutils pb\n   &7&o- Shows your personal bests (pb reset <kind/all> clears them).\n", "/golemutils pb", "&pClick to copy into chat."),
 				Chat.suggest(" &c• &v/golemutils lootcalc [Place] [YourDamage] [FirstPlaceDamage] [Contribution]\n   &7&o- Calculate possible Golem Loot.\n", "/golemutils lootcalc [Place] [YourDamage] [FirstPlaceDamage] [Contribution]", "&pClick to copy into chat."),
 				Chat.suggest(" &c• &v/golemutils loottracker help\n   &7&o- Gives you the loottracker help menu.\n", "/golemutils loottracker help", "&pClick to copy into chat."),
 				Chat.suggest(" &c• &v/golemutils prefire\n   &7&o- Save and show prefire spots.\n", "/golemutils prefire", "&pClick to copy into chat."),

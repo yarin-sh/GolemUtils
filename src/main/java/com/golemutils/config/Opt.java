@@ -43,4 +43,41 @@ public @interface Opt {
 
 	/** If true, the int field is an ARGB color. */
 	boolean color() default false;
+
+	/**
+	 * An extra option: hidden until the arrow of the option above it (the nearest one without
+	 * {@code more}) is opened, and only while that option is on when it is a switch.
+	 *
+	 * @return true for an extra option
+	 */
+	boolean more() default false;
+
+	/**
+	 * Never shown in the settings screen (changed elsewhere, e.g. size and alignment in Edit HUD,
+	 * or drawn inside another row via {@link #inline()}).
+	 *
+	 * @return true to hide it
+	 */
+	boolean hidden() default false;
+
+	/**
+	 * Name of a boolean setting that must be on for this one to show (search still finds it).
+	 *
+	 * @return the switch's field name, or "" for none
+	 */
+	String parent() default "";
+
+	/**
+	 * Shows this switch as a small toggle chip; neighbouring chips share one row that wraps.
+	 *
+	 * @return true for a chip
+	 */
+	boolean chip() default false;
+
+	/**
+	 * Name of an int setting with {@link #options()} drawn as a selector inside this switch's row.
+	 *
+	 * @return the field name, or "" for none
+	 */
+	String inline() default "";
 }

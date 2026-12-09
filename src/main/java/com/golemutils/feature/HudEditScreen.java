@@ -16,10 +16,10 @@ import java.util.List;
 /**
  * Edit HUD screen ({@code /golemutils move}): shows every movable HUD text at once so you can drag
  * them around, resize them (drag the corner handle or scroll over one) and hide or show each one with
- * the eye button at its top-right corner.
+ * the eye button at its top-right corner. The button next to the eye switches the alignment.
  *
- * <p>It changes the same settings as the Settings screen (position, "Text size" and the show toggle
- * of each element). Save (or ESC) keeps the changes; Discard puts everything back the way it was
+ * <p>Size and alignment are only changed here (the Settings screen no longer has sliders for them);
+ * the eye changes the same show switch as the Settings screen. Save (or ESC) keeps the changes; Discard puts everything back the way it was
  * when the screen was opened.
  */
 public class HudEditScreen extends Screen {
@@ -44,9 +44,10 @@ public class HudEditScreen extends Screen {
 	 * @param x       position x
 	 * @param y       position y
 	 * @param size    text size
+	 * @param align   alignment (0 Left, 1 Right, 2 Center)
 	 * @param visible show setting
 	 */
-	private record Snapshot(int x, int y, int size, boolean visible) {}
+	private record Snapshot(int x, int y, int size, int align, boolean visible) {}
 
 	private final Screen parent;
 	/** One snapshot per element, same order as {@link HudRenderer#ELEMENTS}. */
@@ -75,7 +76,7 @@ public class HudEditScreen extends Screen {
 		Settings s = Settings.INSTANCE;
 		for (HudRenderer.Element e : HudRenderer.ELEMENTS) {
 			GolemData.Pos p = e.pos().get();
-			original.add(new Snapshot(p.x, p.y, e.size().get(s), e.visible().get(s)));
+			original.add(new Snapshot(p.x, p.y, e.size().get(s), e.align().get(s), e.visible().get(s)));
 		}
 	}
 
@@ -102,6 +103,48 @@ public class HudEditScreen extends Screen {
 		int y = b[1] >= EYE_BH + 2 ? Math.round(b[1]) - 1 - EYE_BH : Math.round(b[3]) + 1;
 		x = Math.max(0, Math.min(x, width - EYE_BW));
 		return new int[]{x, y, x + EYE_BW, y + EYE_BH};
+	}
+
+	/**
+	 * Where the alignment button goes: just left of the eye button.
+	 *
+	 * @param b box from {@link #box}
+	 * @return {left, top, right, bottom} of the alignment button
+	 */
+	private int[] alignButton(float[] b) {
+		int[] eye = eyeButton(b);
+		int x = Math.max(0, eye[0] - 1 - EYE_BW);
+		return new int[]{x, eye[1], x + EYE_BW, eye[3]};
+	}
+
+	/**
+	 * Switches an element to the next alignment (Left, Center, Right) without moving its text.
+	 *
+	 * @param e the element
+	 */
+	private void cycleAlign(HudRenderer.Element e) {
+		Settings s = Settings.INSTANCE;
+		float before = box(e)[0];
+		int a = e.align().get(s);
+		e.setAlign().set(s, a == 0 ? 2 : a == 2 ? 1 : 0);
+		e.pos().get().x += Math.round(before - box(e)[0]);
+	}
+
+	/**
+	 * Draws a small alignment icon (9 x 5): three lines lined up left, centered or right.
+	 *
+	 * @param g     graphics
+	 * @param x     left
+	 * @param y     top
+	 * @param align 0 Left, 1 Right, 2 Center
+	 */
+	private static void alignIcon(GuiGraphicsExtractor g, int x, int y, int align) {
+		int[] widths = {9, 5, 7};
+		for (int i = 0; i < 3; i++) {
+			int w = widths[i];
+			int lx = align == 1 ? x + 9 - w : align == 2 ? x + (9 - w) / 2 : x;
+			g.fill(lx, y + i * 2, lx + w, y + i * 2 + 1, Palette.LIGHT);
+		}
 	}
 
 	/**
@@ -154,7 +197,7 @@ public class HudEditScreen extends Screen {
 			HudRenderer.Element e = list.get(i);
 			float[] b = box(e);
 			float[] grown = {b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2};
-			if (in(grown, x, y) || in(eyeButton(b), x, y) || in(handle(b), x, y)) return e;
+			if (in(grown, x, y) || in(eyeButton(b), x, y) || in(alignButton(b), x, y) || in(handle(b), x, y)) return e;
 		}
 		return null;
 	}
@@ -181,7 +224,7 @@ public class HudEditScreen extends Screen {
 			int l = Math.round(b[0]) - 1, t = Math.round(b[1]) - 1, r = Math.round(b[2]) + 1, bt = Math.round(b[3]) + 1;
 
 			g.fill(l, t, r, bt, hot ? 0x40000000 : 0x20000000);
-			HudRenderer.draw(g, font, e.textFor(true), e.pos().get(), e.align().get(s), e.size().get(s), e.color().get(s));
+			HudRenderer.draw(g, font, e, e.textFor(true));
 			if (!shown) g.fill(l, t, r, bt, 0xA0000000); // hidden: greyed out
 			outline(g, l, t, r, bt, hot ? Palette.LIGHT : shown ? OUTLINE : 0x50FFFFFF);
 
@@ -189,11 +232,14 @@ public class HudEditScreen extends Screen {
 			boolean eyeHover = in(eb, mouseX, mouseY);
 			g.fill(eb[0], eb[1], eb[2], eb[3], eyeHover ? Palette.DARK : PANEL);
 			eye(g, eb[0] + 2, eb[1] + 2, shown);
+			int[] ab = alignButton(b);
+			g.fill(ab[0], ab[1], ab[2], ab[3], in(ab, mouseX, mouseY) ? Palette.DARK : PANEL);
+			alignIcon(g, ab[0] + 2, ab[1] + 2, e.align().get(s));
 
 			if (hot) {
 				int[] h = handle(b);
 				g.fill(h[0], h[1], h[2], h[3], Palette.LIGHT);
-				String tip = e.label() + " · Size " + e.size().get(s);
+				String tip = e.label() + " · Size " + e.size().get(s) + " · " + new String[]{"Left", "Right", "Center"}[Math.max(0, Math.min(2, e.align().get(s)))];
 				int tx = Math.max(2, Math.min(l, width - font.width(tip) - 2));
 				int ty = bt + 2 + (eb[1] > t ? EYE_BH + 1 : 0);
 				if (ty + 9 > height - 38) ty = t - 11 - (eb[1] < t ? EYE_BH + 1 : 0);
@@ -205,7 +251,7 @@ public class HudEditScreen extends Screen {
 		button(g, discardButton(), "Discard", 0xFF2A2A34, 0xFF383845, mouseX, mouseY);
 
 		String help = "§7Drag to move · Drag corner / scroll to resize · Right-click resets size"
-				+ " · Eye hides · Arrows nudge";
+				+ " · ≡ aligns · Eye hides · Arrows nudge";
 		int hw = font.width(help);
 		g.fill(width / 2 - hw / 2 - 5, height - 18, width / 2 + hw / 2 + 5, height - 5, PANEL);
 		g.centeredText(font, Component.literal(help), width / 2, height - 15, 0xFFFFFFFF);
@@ -293,6 +339,10 @@ public class HudEditScreen extends Screen {
 			return true;
 		}
 		if (event.button() != 0) return true;
+		if (in(alignButton(b), x, y)) {
+			cycleAlign(e);
+			return true;
+		}
 		if (in(eyeButton(b), x, y)) {
 			e.setVisible().set(s, !e.visible().get(s));
 			return true;
@@ -396,6 +446,7 @@ public class HudEditScreen extends Screen {
 			p.x = o.x();
 			p.y = o.y();
 			e.setSize().set(s, o.size());
+			e.setAlign().set(s, o.align());
 			e.setVisible().set(s, o.visible());
 		}
 		onClose();

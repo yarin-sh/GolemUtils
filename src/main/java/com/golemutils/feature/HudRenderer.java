@@ -8,6 +8,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
 import org.joml.Matrix3x2fStack;
 
 import java.util.ArrayList;
@@ -22,6 +23,27 @@ public final class HudRenderer {
 	private static final int BLACK = 0xFF000000;
 	private static final int GRAY = 0xFFAAAAAA;
 	private static final int GOLD = 0xFFFFAA00;
+
+	/** A loot tracker line that draws a thin divider between groups of rows. */
+	public static final String DIVIDER = "\u0001";
+
+	/** Color codes removed from the shadow copy of a text (formatting codes such as bold stay). */
+	private static final java.util.regex.Pattern SHADOW_COLORS = java.util.regex.Pattern.compile("§[0-9a-fA-F]");
+
+	/** Starts a line that is always centered in its block (the Golem Stats title). */
+	public static final String CENTER = "\u0002";
+
+	/** Inside a table value: switches back to the Value color (or the base color) after dimmed text. */
+	public static final String VALUE_COLOR = "\u0003";
+
+	/** Dim color for drop rates and "last ... ago" lines. */
+	private static final String DIM = "&#8c7aa3";
+
+	/** Gap in font pixels between the label and value columns of a table. */
+	private static final int COLUMN_GAP = 10;
+
+	/** Height in font pixels of a divider row. */
+	private static final int DIVIDER_HEIGHT = 5;
 
 	/** Cached loot tracker text, refreshed 5 times per second. */
 	private static List<String> lootTrackerText = List.of("&lGolem Stats", "Loading...");
@@ -77,14 +99,18 @@ public final class HudRenderer {
 	 * @param size       reads the text size (10 = normal)
 	 * @param setSize    writes the text size
 	 * @param align      reads the alignment (0 Left, 1 Right, 2 Center)
+	 * @param setAlign   writes the alignment
 	 * @param color      reads the text color (shared color already applied)
+	 * @param shadow     whether it draws a shadow (its Own style, else the shared HUD style)
+	 * @param background whether it draws a background box (Own style, else shared)
+	 * @param border     whether it draws a border (Own style, else shared)
 	 * @param live       true when the element would show right now (besides its "show" setting)
 	 * @param text       the current text
 	 * @param sample     example text for the editor when the element isn't live
 	 */
 	public record Element(String id, String label, java.util.function.Supplier<GolemData.Pos> pos,
-			BoolGet visible, BoolSet setVisible, IntGet size, IntSet setSize, IntGet align, IntGet color,
-			java.util.function.BooleanSupplier live, java.util.function.Supplier<String> text, String sample) {
+			BoolGet visible, BoolSet setVisible, IntGet size, IntSet setSize, IntGet align, IntSet setAlign, IntGet color,
+			BoolGet shadow, BoolGet background, BoolGet border, java.util.function.BooleanSupplier live, java.util.function.Supplier<String> text, String sample) {
 		/** Smallest and largest text size (same range as the settings sliders). */
 		public static final int MIN_SIZE = 3, MAX_SIZE = 50;
 
@@ -101,29 +127,29 @@ public final class HudRenderer {
 	public static final List<Element> ELEMENTS = List.of(
 			new Element("location", "Location", () -> GolemData.INSTANCE.golemLocation,
 					s -> s.glocation, (s, v) -> s.glocation = v, s -> s.locations, (s, v) -> s.locations = v,
-					s -> s.locationa, s -> color(s.colorforalltoggle, s.locationc),
+					s -> s.locationa, (s, v) -> s.locationa = v, s -> color(s.colorforalltoggle, s.locationc), s -> s.locationownstyle ? s.locationshadow : s.hudshadow, s -> s.locationownstyle ? s.locationbg : s.hudbg, s -> s.locationownstyle ? s.locationborder : s.hudborder,
 					() -> true, () -> "Loc: " + GolemTracker.loc, "Loc: Location"),
 			new Element("stage", "Stage", () -> GolemData.INSTANCE.golemStage,
 					s -> s.gstage, (s, v) -> s.gstage = v, s -> s.stages, (s, v) -> s.stages = v,
-					s -> s.stagea, s -> color(s.colorforalltoggle, s.stagec),
+					s -> s.stagea, (s, v) -> s.stagea = v, s -> color(s.colorforalltoggle, s.stagec), s -> s.stageownstyle ? s.stageshadow : s.hudshadow, s -> s.stageownstyle ? s.stagebg : s.hudbg, s -> s.stageownstyle ? s.stageborder : s.hudborder,
 					() -> true, () -> "Stage: " + GolemTracker.stageText(), "Stage: 4"),
 			new Element("sinces4", "Since Stage 4", () -> GolemData.INSTANCE.golemSinceS4,
 					s -> s.timesinces4, (s, v) -> s.timesinces4 = v, s -> s.timesinces4s, (s, v) -> s.timesinces4s = v,
-					s -> s.timesinces4a, s -> color(s.colorforalltoggle, s.timesinces4c),
+					s -> s.timesinces4a, (s, v) -> s.timesinces4a = v, s -> color(s.colorforalltoggle, s.timesinces4c), s -> s.timesinces4ownstyle ? s.timesinces4shadow : s.hudshadow, s -> s.timesinces4ownstyle ? s.timesinces4bg : s.hudbg, s -> s.timesinces4ownstyle ? s.timesinces4border : s.hudborder,
 					() -> GolemTracker.stage == 4, HudRenderer::sinceS4Text, "Since S4: 2m 30s"),
 			new Element("golemcountdown", "Golem Countdown", () -> GolemData.INSTANCE.golemCountdown,
 					s -> s.gcountdown, (s, v) -> s.gcountdown = v, s -> s.gcountdowns, (s, v) -> s.gcountdowns = v,
-					s -> s.gcountdowna, s -> color(s.colorforalltoggle, s.gcountdownc),
+					s -> s.gcountdowna, (s, v) -> s.gcountdowna = v, s -> color(s.colorforalltoggle, s.gcountdownc), s -> s.gcountdownownstyle ? s.gcountdownshadow : s.hudshadow, s -> s.gcountdownownstyle ? s.gcountdownbg : s.hudbg, s -> s.gcountdownownstyle ? s.gcountdownborder : s.hudborder,
 					() -> GolemTracker.gCountdownToggle && GolemTracker.stage == 5,
 					() -> "Golem: " + countdown((GolemTracker.gCountdownStart - System.currentTimeMillis()) / 1000.0 + 20) + "s",
 					"Golem: 12.5s"),
 			new Element("golemloottracker", "Loot Tracker", () -> GolemData.INSTANCE.lootTracker,
 					s -> s.gloottracker, (s, v) -> s.gloottracker = v, s -> s.gloottrackers, (s, v) -> s.gloottrackers = v,
-					s -> s.gloottrackera, s -> color(s.gloottrackercall, s.gloottrackerc),
+					s -> s.gloottrackera, (s, v) -> s.gloottrackera = v, s -> color(s.gloottrackercall, s.gloottrackerc), s -> s.gloottrackerownstyle ? s.gloottrackershadow : s.hudshadow, s -> s.gloottrackerownstyle ? s.gloottrackerbg : s.hudbg, s -> s.gloottrackerownstyle ? s.gloottrackerborder : s.hudborder,
 					() -> true, () -> String.join("\n", lootTrackerText), "&lGolem Stats"),
 			new Element("dragoncountdown", "Dragon Countdown", () -> GolemData.INSTANCE.dragonCountdown,
 					s -> s.dcountdown, (s, v) -> s.dcountdown = v, s -> s.dcountdowns, (s, v) -> s.dcountdowns = v,
-					s -> s.dcountdowna, s -> color(s.dcountdowncall, s.dcountdownc),
+					s -> s.dcountdowna, (s, v) -> s.dcountdowna = v, s -> color(s.dcountdowncall, s.dcountdownc), s -> s.dcountdownownstyle ? s.dcountdownshadow : s.hudshadow, s -> s.dcountdownownstyle ? s.dcountdownbg : s.hudbg, s -> s.dcountdownownstyle ? s.dcountdownborder : s.hudborder,
 					() -> GolemTracker.dCountdownToggle,
 					() -> "Dragon: " + countdown((GolemTracker.dCountdownStart - System.currentTimeMillis()) / 1000.0 + 9) + "s",
 					"Dragon: 7.0s"));
@@ -143,13 +169,96 @@ public final class HudRenderer {
 		boolean on = s.overall && GolemTracker.active();
 		for (Element e : ELEMENTS) {
 			if (moving(e.id()) || (on && e.visible().get(s) && e.live().getAsBoolean())) {
-				draw(g, mc.font, e.text().get(), e.pos().get(), e.align().get(s), e.size().get(s), e.color().get(s));
+				draw(g, mc.font, e, e.text().get());
 			}
 		}
 	}
 
 	/**
-	 * Measures a HUD text as {@link #draw} would draw it.
+	 * One laid-out line of HUD text.
+	 *
+	 * @param label   the text, or the left column of a table row
+	 * @param value   the right column of a table row (right-aligned), or null for a plain line
+	 * @param divider true for a thin divider line (label and value are then null)
+	 * @param center  true to center a plain line in its block whatever the alignment
+	 * @param y       top of the row in font pixels
+	 */
+	private record Row(Component label, Component value, boolean divider, boolean center, int y) {}
+
+	/**
+	 * Laid-out HUD text in font pixels (before the size setting is applied).
+	 *
+	 * @param rows   the rows
+	 * @param width  width of the widest row (a table counts as label column + gap + value column)
+	 * @param height total height
+	 */
+	private record Layout(List<Row> rows, int width, int height) {}
+
+	/**
+	 * Lays out HUD text. A line containing a tab becomes a table row: the part before the tab in a
+	 * left column, the part after it right-aligned in a right column. {@link #DIVIDER} lines become
+	 * thin divider lines. Other lines are plain. With "Highlight values" on, values (the right column,
+	 * or the part after the first ": " of a plain line) use the Value color; rarity colors are kept.
+	 *
+	 * @param font font
+	 * @param text text with '&amp;' codes (also "&amp;#rrggbb" and "&amp;z") and '\n' line breaks
+	 * @return the layout
+	 */
+	private static Layout layout(Font font, String text) {
+		Settings s = Settings.INSTANCE;
+		String value = s.hudvalues ? String.format("&#%06x", s.hudvaluec & 0xFFFFFF) : "";
+		List<Row> rows = new ArrayList<>();
+		int y = 0, plainW = 0, labelW = 0, valueW = 0;
+		boolean table = false;
+		for (String line : text.split("\n", -1)) {
+			if (line.equals(DIVIDER)) {
+				rows.add(new Row(null, null, true, false, y));
+				y += DIVIDER_HEIGHT;
+				continue;
+			}
+			int tab = line.indexOf('\t');
+			if (tab >= 0) {
+				String label = String.format("&#%06x", s.hudlabelc & 0xFFFFFF) + line.substring(0, tab);
+				String v0 = line.substring(tab + 1).replace(VALUE_COLOR, value.isEmpty() ? "&r" : value);
+				Component l = Chat.text(label);
+				Component v = Chat.text(value + v0);
+				labelW = Math.max(labelW, font.width(l));
+				valueW = Math.max(valueW, font.width(v));
+				table = true;
+				rows.add(new Row(l, v, false, false, y));
+			} else {
+				boolean center = line.startsWith(CENTER);
+				if (center) line = line.substring(CENTER.length());
+				int colon = line.indexOf(": ");
+				if (!value.isEmpty() && colon >= 0) line = line.substring(0, colon + 2) + value + line.substring(colon + 2);
+				Component l = Chat.text(line);
+				plainW = Math.max(plainW, font.width(l));
+				rows.add(new Row(l, null, false, center, y));
+			}
+			y += font.lineHeight;
+		}
+		int width = Math.max(plainW, table ? labelW + COLUMN_GAP + valueW : 0);
+		return new Layout(rows, width, y);
+	}
+
+	/**
+	 * Left edge of a block of the given width, from the saved position and alignment.
+	 *
+	 * @param pos   saved position
+	 * @param align 0 Left, 1 Right, 2 Center
+	 * @param width scaled width
+	 * @return left edge in GUI pixels
+	 */
+	private static float left(GolemData.Pos pos, int align, float width) {
+		return switch (align) {
+			case 1 -> pos.x - width;
+			case 2 -> pos.x - width / 2f;
+			default -> pos.x;
+		};
+	}
+
+	/**
+	 * Measures a HUD text as {@link #draw} would draw it (without its background box).
 	 *
 	 * @param font  font
 	 * @param text  text with '&amp;' codes and '\n' line breaks
@@ -160,15 +269,117 @@ public final class HudRenderer {
 	 */
 	public static float[] bounds(Font font, String text, GolemData.Pos pos, int align, int size) {
 		float scale = size / 10f;
-		String[] lines = TextUtil.color(text).split("\n");
-		float w = 0;
-		for (String l : lines) w = Math.max(w, font.width(l) * scale);
-		float left = switch (align) {
-			case 1 -> pos.x - w;
-			case 2 -> pos.x - w / 2f;
-			default -> pos.x;
-		};
-		return new float[]{left, pos.y, left + w, pos.y + lines.length * font.lineHeight * scale};
+		Layout l = layout(font, text);
+		float x = left(pos, align, l.width() * scale);
+		return new float[]{x, pos.y, x + l.width() * scale, pos.y + l.height() * scale};
+	}
+
+	/**
+	 * Draws a HUD element with its own position, size, alignment, color, shadow and background.
+	 *
+	 * @param g    draw context
+	 * @param font font
+	 * @param e    the element
+	 * @param text the text to draw
+	 */
+	public static void draw(GuiGraphicsExtractor g, Font font, Element e, String text) {
+		Settings s = Settings.INSTANCE;
+		draw(g, font, text, e.pos().get(), e.align().get(s), e.size().get(s), e.color().get(s),
+				e.shadow().get(s), e.background().get(s), e.border().get(s));
+	}
+
+	/**
+	 * Draws (multi-line) text: position is unscaled, text is scaled, alignment is relative to x.
+	 * Plain lines are aligned inside the block; table rows fill its width (see {@link #layout}).
+	 *
+	 * @param g          draw context
+	 * @param font       font
+	 * @param text       text with '&amp;' codes and '\n' line breaks
+	 * @param pos        saved position
+	 * @param align      0 Left, 1 Right, 2 Center
+	 * @param size       size setting (10 = normal)
+	 * @param argb       base color
+	 * @param shadow     draw a text shadow
+	 * @param background draw a dark box behind the text ("Background opacity" setting)
+	 * @param border     draw a 1 pixel outline around the text ("Border color" setting)
+	 */
+	public static void draw(GuiGraphicsExtractor g, Font font, String text, GolemData.Pos pos, int align, int size,
+			int argb, boolean shadow, boolean background, boolean border) {
+		float scale = size / 10f;
+		argb = (argb & 0xFFFFFF) | (Math.round(Settings.INSTANCE.hudtextopacity * 2.55f) << 24);
+		Layout l = layout(font, text);
+		float x0 = left(pos, align, l.width() * scale);
+		if (background) {
+			int alpha = Math.round(Settings.INSTANCE.hudbgopacity * 2.55f);
+			g.fill(Math.round(x0) - 2, pos.y - 2, Math.round(x0 + l.width() * scale) + 2,
+					Math.round(pos.y + l.height() * scale) + 1, alpha << 24);
+		}
+		if (border) {
+			int c = Settings.INSTANCE.hudborderc;
+			if ((c >>> 24) == 0) c |= 0xFF000000;
+			int x1 = Math.round(x0) - 3, y1 = pos.y - 3;
+			int x2 = Math.round(x0 + l.width() * scale) + 3, y2 = Math.round(pos.y + l.height() * scale) + 2;
+			g.fill(x1, y1, x2, y1 + 1, c);
+			g.fill(x1, y2 - 1, x2, y2, c);
+			g.fill(x1, y1 + 1, x1 + 1, y2 - 1, c);
+			g.fill(x2 - 1, y1 + 1, x2, y2 - 1, c);
+		}
+		Matrix3x2fStack pose = g.pose();
+		pose.pushMatrix();
+		pose.translate(x0, pos.y);
+		pose.scale(scale, scale);
+		for (Row r : l.rows()) {
+			if (r.divider()) {
+				int mid = r.y() + DIVIDER_HEIGHT / 2;
+				g.fill(0, mid - 1, l.width(), mid, (argb & 0xFFFFFF) | 0x80000000);
+			} else if (r.value() != null) {
+				text(g, font, r.label(), 0, r.y(), argb, shadow);
+				text(g, font, r.value(), l.width() - font.width(r.value()), r.y(), argb, shadow);
+			} else {
+				int w = font.width(r.label());
+				int x = r.center() ? (l.width() - w) / 2 : switch (align) {
+					case 1 -> l.width() - w;
+					case 2 -> (l.width() - w) / 2;
+					default -> 0;
+				};
+				text(g, font, r.label(), x, r.y(), argb, shadow);
+			}
+		}
+		pose.popMatrix();
+	}
+
+	/**
+	 * Draws one line of HUD text with the GolemUtils shadow from the HUD -&gt; Shadow settings
+	 * (color, opacity, offset and blur) instead of Minecraft's own shadow, which is only a darker
+	 * copy of the text and is almost invisible behind dark text. The shadow is the text without its
+	 * colors drawn behind it; blur draws several faint copies around that spot.
+	 *
+	 * @param g      draw context
+	 * @param font   font
+	 * @param c      the text
+	 * @param x      left, in font pixels
+	 * @param y      top, in font pixels
+	 * @param argb   base color (its alpha is the text opacity)
+	 * @param shadow draw the shadow
+	 */
+	private static void text(GuiGraphicsExtractor g, Font font, Component c, int x, int y, int argb, boolean shadow) {
+		Settings s = Settings.INSTANCE;
+		if (shadow && s.hudshadowopacity > 0) {
+			// Drop only color codes, so bold text keeps a bold (same width) shadow.
+			String plain = SHADOW_COLORS.matcher(c.getString()).replaceAll("");
+			float opacity = s.hudshadowopacity / 100f * ((argb >>> 24) / 255f);
+			int blur = Math.max(0, s.hudshadowblur), off = Math.max(0, s.hudshadowoffset);
+			int copies = 0;
+			for (int dx = -blur; dx <= blur; dx++)
+				for (int dy = -blur; dy <= blur; dy++) if (dx * dx + dy * dy <= blur * blur + blur) copies++;
+			// One copy at full strength when sharp; spread copies are faint so they add up to a soft shadow.
+			float each = blur == 0 ? opacity : Math.min(1f, opacity * 2.2f / copies);
+			int color = (s.hudshadowc & 0xFFFFFF) | (Math.max(1, Math.round(each * 255)) << 24);
+			for (int dx = -blur; dx <= blur; dx++)
+				for (int dy = -blur; dy <= blur; dy++)
+					if (dx * dx + dy * dy <= blur * blur + blur) g.text(font, plain, x + off + dx, y + off + dy, color, false);
+		}
+		g.text(font, c, x, y, argb, false);
 	}
 
 	/**
@@ -191,38 +402,6 @@ public final class HudRenderer {
 	 */
 	private static int color(boolean useAll, int ownArgb) {
 		return useAll ? Settings.INSTANCE.colorforalltext : ownArgb;
-	}
-
-	/**
-	 * Draws (multi-line) text: position is unscaled, text is scaled,
-	 * alignment is relative to x, with shadow.
-	 *
-	 * @param g       draw context
-	 * @param font    font
-	 * @param text    text with '&amp;' codes and '\n' line breaks
-	 * @param pos     saved position
-	 * @param align   0 Left, 1 Right, 2 Center
-	 * @param size    size setting (10 = normal)
-	 * @param argb    base color
-	 */
-	public static void draw(GuiGraphicsExtractor g, Font font, String text, GolemData.Pos pos, int align, int size, int argb) {
-		float scale = size / 10f;
-		if ((argb >>> 24) == 0) argb |= 0xFF000000;
-		String[] lines = TextUtil.color(text).split("\n");
-		Matrix3x2fStack pose = g.pose();
-		for (int i = 0; i < lines.length; i++) {
-			float w = font.width(lines[i]) * scale;
-			float x = switch (align) {
-				case 1 -> pos.x - w;
-				case 2 -> pos.x - w / 2f;
-				default -> pos.x;
-			};
-			pose.pushMatrix();
-			pose.translate(x, pos.y + i * font.lineHeight * scale);
-			pose.scale(scale, scale);
-			g.text(font, lines[i], 0, 0, argb, true);
-			pose.popMatrix();
-		}
 	}
 
 	/** Draws the Golem boss bar (spawn progress or health). */
@@ -287,7 +466,9 @@ public final class HudRenderer {
 	public static void updateLootTrackerText() {
 		Settings s = Settings.INSTANCE;
 		if (!moving("golemloottracker") && !(s.overall && s.gloottracker && GolemTracker.active())) return;
-		lootTrackerText = lootTrackerLines(false);
+		List<String> table = new ArrayList<>();
+		for (String line : lootTrackerLines(false)) table.add(line.replaceFirst(": ", "\t"));
+		lootTrackerText = table;
 	}
 
 	/**
@@ -306,7 +487,8 @@ public final class HudRenderer {
 			out.add(Chat.START_SEPARATOR);
 			out.add("&lEnd Stone Protector Stats");
 		} else {
-			out.add("&lGolem Stats");
+			out.add(CENTER + "&lGolem Stats");
+			out.add(DIVIDER);
 		}
 
 		if (s.gloottrackerkills || cmd) out.add("Kills: " + TextUtil.commas(t.kills));
@@ -364,14 +546,21 @@ public final class HudRenderer {
 		if (s.gloottrackercrystalfragments || cmd)
 			out.add((rare ? "&5Crystal Fragments&r" : "Crystal Fragments") + ": " + TextUtil.commas(t.crystalFragment));
 
+		if (!cmd) divider(out);
 		addRareDrop(out, cmd, rare, s.gloottrackerepicgolempets, s.gloottrackersinceepicgolempet, s.gloottrackerepicgolempetavg,
 				"&5", "Epic Golem Pets", "Epic Pet", "Epic Golem Pet%", t.epicGolemPet, t.epicGolemPetHistory, t.kills);
 		addRareDrop(out, cmd, rare, s.gloottrackerlegendarygolempets, s.gloottrackersincelegendarygolempet, s.gloottrackerlegendarygolempetavg,
 				"&6", "Legendary Golem Pets", "Legendary Pet", "Legendary Golem Pet%", t.legendaryGolemPet, t.legendaryGolemPetHistory, t.kills);
 		addRareDrop(out, cmd, rare, s.gloottrackertierboostcore, s.gloottrackersincetierboostcore, s.gloottrackertierboostcoreavg,
 				"&6", "Tier Boost Cores", "Tier Boost Core", "Tier Boost Core%", t.tierBoostCore, t.tierBoostCoreHistory, t.kills);
+		addRareDrop(out, cmd, rare, s.gloottrackerprotbook, s.gloottrackersinceprotbook, s.gloottrackerprotbookavg,
+				"&z", "Protection VII Books", "Protection VII Book", "Protection VII Book%",
+				t.protectionBook, t.protectionBookHistory, t.kills);
 
+		if (!cmd) divider(out);
+		out.addAll(PersonalBests.lines(cmd));
 		if (cmd) out.add(Chat.END_SEPARATOR);
+		else if (out.getLast().equals(DIVIDER) && out.size() > 2) out.removeLast();
 		return out;
 	}
 
@@ -392,9 +581,71 @@ public final class HudRenderer {
 	 * @param history    [count, timestamp, ...] newest first
 	 * @param kills      total kills
 	 */
+	/**
+	 * Adds a group divider to the HUD loot tracker, unless the previous line is already a divider
+	 * (so empty groups leave no gaps).
+	 *
+	 * @param out lines so far
+	 */
+	private static void divider(List<String> out) {
+		if (!out.getLast().equals(DIVIDER)) out.add(DIVIDER);
+	}
+
+	/**
+	 * Adds a rare drop to the HUD loot tracker: the name, and in the value column the dimmed drop
+	 * rate followed by the count (e.g. "0.6%  7"). Below it, an indented dim line with the time since
+	 * the last one in its two largest units (e.g. "last 4d 2h ago"), when that is known.
+	 *
+	 * @param out       lines to add to
+	 * @param rare      use the rarity color for the name
+	 * @param showCount show the count
+	 * @param showSince show the time since the last one
+	 * @param showAvg   show the drop rate
+	 * @param colorCode rarity color code ("&amp;z" for chroma)
+	 * @param name      display name (plural)
+	 * @param count     how many dropped
+	 * @param history   drop history (number and time pairs, newest first)
+	 * @param kills     total Golem kills
+	 */
+	private static void hudRareDrop(List<String> out, boolean rare, boolean showCount, boolean showSince,
+			boolean showAvg, String colorCode, String name, long count, List<Long> history, long kills) {
+		String label = rare ? colorCode + name + "&r" : name;
+		String rate = showAvg && kills > 0 ? TextUtil.fixed(count * 100.0 / kills, 1) + "%" : null;
+		boolean known = history.size() >= 2 && history.getFirst() != null && history.getFirst() != 0;
+		if (showCount || rate != null) {
+			String v = rate == null ? "" : DIM + rate + (showCount ? "  " : "");
+			if (showCount) v += VALUE_COLOR + TextUtil.commas(count);
+			out.add(label + ": " + v);
+		}
+		if (showSince && known) {
+			String last = "  " + DIM + "last " + shortSince(history.get(1)) + " ago";
+			if (showCount || rate != null) out.add(last);
+			else out.add(label + ": " + DIM + shortSince(history.get(1)) + " ago");
+		}
+	}
+
+	/**
+	 * Time since a moment in its two largest units, e.g. "4d 2h", "53m 13s" or "12s".
+	 *
+	 * @param millis the moment (epoch milliseconds)
+	 * @return the short time
+	 */
+	private static String shortSince(long millis) {
+		long s = Math.max(0, (System.currentTimeMillis() - millis) / 1000);
+		long d = s / 86400, h = s / 3600 % 24, m = s / 60 % 60, sec = s % 60;
+		if (d > 0) return d + "d " + h + "h";
+		if (h > 0) return h + "h " + m + "m";
+		if (m > 0) return m + "m " + sec + "s";
+		return sec + "s";
+	}
+
 	private static void addRareDrop(List<String> out, boolean cmd, boolean rare, boolean showCount, boolean showSince,
 			boolean showAvg, String colorCode, String countName, String sinceName, String pctName,
 			long count, List<Long> history, long kills) {
+		if (!cmd) {
+			hudRareDrop(out, rare, showCount, showSince, showAvg, colorCode, countName, count, history, kills);
+			return;
+		}
 		if (showCount || cmd) out.add((rare ? colorCode + countName + "&r" : countName) + ": " + TextUtil.commas(count));
 		if (showSince || cmd) {
 			String label = "Since " + (rare ? colorCode + sinceName + "&r" : sinceName) + ": ";
