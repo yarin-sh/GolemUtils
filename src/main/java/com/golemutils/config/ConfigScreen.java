@@ -142,17 +142,18 @@ public final class ConfigScreen extends Screen {
 	 * @param key    "Category/Group" used for collapsing, or null if the header can't collapse
 	 * @param item   the item (item rows only)
 	 * @param chips  the chip switches (chip rows only)
+	 * @param extras extra chips ({@link Opt#more()}), shown after a "more" chip when opened (chip rows only)
 	 * @param child  true for a fold-out (extra) option, drawn indented
 	 */
-	private record Entry(String header, String key, Item item, List<Item> chips, boolean child) {
+	private record Entry(String header, String key, Item item, List<Item> chips, List<Item> extras, boolean child) {
 		/** @return a group header */
 		static Entry header(String text, String key) {
-			return new Entry(text, key, null, null, false);
+			return new Entry(text, key, null, null, null, false);
 		}
 
 		/** @return an item row */
 		static Entry row(Item item, boolean child) {
-			return new Entry(null, null, item, null, child);
+			return new Entry(null, null, item, null, null, child);
 		}
 	}
 
@@ -636,7 +637,9 @@ public final class ConfigScreen extends Screen {
 	}
 
 	/**
-	 * Draws a row of toggle chips (small switches that wrap onto more lines).
+	 * Draws a row of toggle chips (small switches that wrap onto more lines). When there are extra
+	 * chips, a "more" chip follows the main ones and opens or closes them; it also says how many of
+	 * the hidden ones are on.
 	 *
 	 * @param g  graphics
 	 * @param e  the chip row
@@ -645,33 +648,73 @@ public final class ConfigScreen extends Screen {
 	 * @param my mouse y
 	 */
 	private void drawChips(GuiGraphicsExtractor g, Entry e, int y, int mx, int my) {
-		List<int[]> pos = toggleLayout(e.chips, cx + 2, y, cw - 8);
-		for (int i = 0; i < e.chips.size(); i++) {
-			Item it = e.chips.get(i);
+		List<String> labels = chipLabels(e);
+		List<int[]> pos = toggleLayout(labels, cx + 2, y, cw - 8);
+		List<Item> shown = shownChips(e);
+		for (int i = 0; i < labels.size(); i++) {
 			int[] p = pos.get(i);
-			boolean on = getBool(it.field);
 			boolean h = inside(mx, my, p[0], p[1], p[0] + p[2], p[1] + CHIP_H) && my >= cy && my < cy + ch;
+			if (i == e.chips.size() && !e.extras.isEmpty()) { // the "more" chip
+				roundRect(g, p[0], p[1], p[0] + p[2], p[1] + CHIP_H, h ? BUTTON_HOVER : BUTTON);
+				g.text(font, labels.get(i), p[0] + 5, p[1] + 3, ACCENT_TEXT, false);
+				addHot(p[0], p[1], p[0] + p[2], p[1] + CHIP_H, true, b -> {
+					String k = "chips:" + e.key;
+					if (!EXPANDED.remove(k)) EXPANDED.add(k);
+				});
+				continue;
+			}
+			Item it = shown.get(i < e.chips.size() ? i : i - 1);
+			boolean on = getBool(it.field);
 			if (h) hoverNow = it;
 			roundRect(g, p[0], p[1], p[0] + p[2], p[1] + CHIP_H, on ? (h ? Palette.DARK : CHIP_ON) : (h ? ROW_HOVER : ROW));
-			g.text(font, it.name(), p[0] + 5, p[1] + 3, on ? Settings.VALUE : DIM, false);
+			g.text(font, labels.get(i), p[0] + 5, p[1] + 3, on ? Settings.VALUE : DIM, false);
 			addHot(p[0], p[1], p[0] + p[2], p[1] + CHIP_H, true, b -> set(it.field, !getBool(it.field)));
 		}
 	}
 
 	/**
-	 * Positions toggle chips left to right, wrapping into new lines.
+	 * @param e a chip row
+	 * @return the main chips, followed by the extra chips while they are opened
+	 */
+	private static List<Item> shownChips(Entry e) {
+		List<Item> out = new ArrayList<>(e.chips);
+		if (EXPANDED.contains("chips:" + e.key)) out.addAll(e.extras);
+		return out;
+	}
+
+	/**
+	 * Labels of a chip row in drawing order: the main chips, the "more" chip (when there are extras)
+	 * and the extra chips while opened.
 	 *
-	 * @param items  the chip switches
+	 * @param e a chip row
+	 * @return the labels
+	 */
+	private List<String> chipLabels(Entry e) {
+		List<String> out = new ArrayList<>();
+		for (Item it : e.chips) out.add(it.name());
+		if (e.extras.isEmpty()) return out;
+		boolean open = EXPANDED.contains("chips:" + e.key);
+		int on = 0;
+		for (Item it : e.extras) if (getBool(it.field)) on++;
+		out.add(open ? "▾ Fewer" : "▸ " + e.extras.size() + " more" + (on > 0 ? " (" + on + " on)" : ""));
+		if (open) for (Item it : e.extras) out.add(it.name());
+		return out;
+	}
+
+	/**
+	 * Positions chips left to right, wrapping into new lines.
+	 *
+	 * @param labels the chip labels
 	 * @param startX left edge
 	 * @param startY top edge
 	 * @param maxW   available width
 	 * @return one {x, y, width} per chip
 	 */
-	private List<int[]> toggleLayout(List<Item> items, int startX, int startY, int maxW) {
+	private List<int[]> toggleLayout(List<String> labels, int startX, int startY, int maxW) {
 		List<int[]> out = new ArrayList<>();
 		int x = startX, y = startY;
-		for (Item it : items) {
-			int w = Math.min(maxW, font.width(it.name()) + 10);
+		for (String label : labels) {
+			int w = Math.min(maxW, font.width(label) + 10);
 			if (x + w > startX + maxW && x > startX) {
 				x = startX;
 				y += CHIP_LINE;
@@ -872,16 +915,17 @@ public final class ConfigScreen extends Screen {
 				if (COLLAPSED.contains(key)) continue;
 				List<Item> chips = null;
 				for (Item it : group.getValue()) {
-					if (it.opt != null && it.opt.more()) continue; // shown under its owner
 					if (!parentOn(it)) continue;
 					if (it.opt != null && it.opt.chip()) {
 						if (chips == null) {
 							chips = new ArrayList<>();
-							out.add(new Entry(null, null, null, chips, false));
+							out.add(new Entry(null, key, null, chips, new ArrayList<>(), false));
 						}
-						chips.add(it);
+						if (it.opt.more()) out.getLast().extras().add(it);
+						else chips.add(it);
 						continue;
 					}
+					if (it.opt != null && it.opt.more()) continue; // shown under its owner
 					chips = null;
 					out.add(Entry.row(it, false));
 					if (EXPANDED.contains(key(it)) && ownerOn(it)) {
@@ -914,7 +958,7 @@ public final class ConfigScreen extends Screen {
 	private int height(Entry e) {
 		if (e.header != null) return GROUP_H;
 		if (e.chips != null) {
-			List<int[]> pos = toggleLayout(e.chips, 0, 0, cw - 8);
+			List<int[]> pos = toggleLayout(chipLabels(e), 0, 0, cw - 8);
 			return pos.get(pos.size() - 1)[1] + CHIP_H + GAP + 1;
 		}
 		Item it = e.item;

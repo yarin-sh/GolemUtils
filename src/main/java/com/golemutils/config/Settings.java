@@ -196,6 +196,25 @@ public final class Settings {
 	public boolean prefireaim = true;
 	@Opt(name = "Show arrow arc", category = "Combat", sub = "Aim helper", desc = "Draws the predicted arrow path from you to the Golem spawn point")
 	public boolean prefirearc = true;
+	@Opt(name = "Show aim hint", category = "Combat", sub = "Aim helper",
+			desc = "Shows \"Aim ↑ ↓ → ←\" (or \"Aim OK\") on the HUD, telling you how far to turn. Move it with /golemutils move")
+	public boolean aimhinthud = true;
+	@Opt(name = "Show arrow flight time", category = "Combat", sub = "Aim helper", desc = "Adds \"Arrow flight 1.2s\" under the aim hint", more = true)
+	public boolean aimhintflight = true;
+	@Opt(name = "Aim hint Alignment", category = "Combat", sub = "Aim helper", desc = "Alignment for the aim hint", options = {"Left", "Right", "Center"}, hidden = true)
+	public int aimhinta = 2;
+	@Opt(name = "Text size for aim hint", category = "Combat", sub = "Aim helper", desc = "Pick a Size (default 10)", min = 3, max = 50, hidden = true)
+	public int aimhints = 10;
+	@Opt(name = "Color for arrow flight time", category = "Combat", sub = "Aim helper", desc = "Color of \"Arrow flight\" (the aim line stays cyan, green when on target)", color = true, more = true)
+	public int aimhintc = 0xFFAAAAAA;
+	@Opt(name = "Own style", category = "Combat", sub = "Aim helper", desc = "Use its own shadow, box and border instead of the shared HUD style", more = true)
+	public boolean aimhintownstyle = false;
+	@Opt(name = "Text shadow", category = "Combat", sub = "Aim helper", desc = "Draws a shadow behind the aim hint", more = true, parent = "aimhintownstyle")
+	public boolean aimhintshadow = true;
+	@Opt(name = "Background box", category = "Combat", sub = "Aim helper", desc = "Draws a dark box behind the aim hint", more = true, parent = "aimhintownstyle")
+	public boolean aimhintbg = false;
+	@Opt(name = "Border", category = "Combat", sub = "Aim helper", desc = "Draws an outline (Border color) around the aim hint", more = true, parent = "aimhintownstyle")
+	public boolean aimhintborder = false;
 	@Opt(name = "Prefire shoot timer", category = "Combat", sub = "Aim helper", desc = "Shows Ragnarock / SHOOT cues during Stage 5")
 	public boolean prefiretimer = true;
 	@Opt(name = "Start shooting (seconds before spawn)", category = "Combat", sub = "Aim helper", desc = "When the SHOOT cue starts (default 7). Ragnarock cue comes 3s earlier", min = 1, max = 20, more = true)
@@ -225,6 +244,23 @@ public final class Settings {
 	@Opt(name = "Lock items", category = "Combat", sub = "Aim lock",
 			desc = "Items that allow the lock, by ID: the SkyBlock ID (e.g. the one shown with /golemutils prefire lock add while holding it) or a Minecraft ID like minecraft:bow. Empty list = the lock never engages")
 	public List<String> aimlockitems = new ArrayList<>();
+	@Opt(name = "Show aim lock status", category = "Combat", sub = "Aim lock",
+			desc = "Shows \"Aim lock armed\" / \"AIM LOCKED\" on the HUD while the lock is on. Move it with /golemutils move")
+	public boolean aimlockhud = true;
+	@Opt(name = "Aim lock status Alignment", category = "Combat", sub = "Aim lock", desc = "Alignment for the aim lock status", options = {"Left", "Right", "Center"}, hidden = true)
+	public int aimlocka = 2;
+	@Opt(name = "Text size for aim lock status", category = "Combat", sub = "Aim lock", desc = "Pick a Size (default 10)", min = 3, max = 50, hidden = true)
+	public int aimlocks = 10;
+	@Opt(name = "Color for aim lock status", category = "Combat", sub = "Aim lock", desc = "Color of \"Aim lock armed\" (\"AIM LOCKED\" stays orange)", color = true, more = true)
+	public int aimlockc = 0xFFAAAAAA;
+	@Opt(name = "Own style", category = "Combat", sub = "Aim lock", desc = "Use its own shadow, box and border instead of the shared HUD style", more = true)
+	public boolean aimlockownstyle = false;
+	@Opt(name = "Text shadow", category = "Combat", sub = "Aim lock", desc = "Draws a shadow behind the aim lock status", more = true, parent = "aimlockownstyle")
+	public boolean aimlockshadow = true;
+	@Opt(name = "Background box", category = "Combat", sub = "Aim lock", desc = "Draws a dark box behind the aim lock status", more = true, parent = "aimlockownstyle")
+	public boolean aimlockbg = false;
+	@Opt(name = "Border", category = "Combat", sub = "Aim lock", desc = "Draws an outline (Border color) around the aim lock status", more = true, parent = "aimlockownstyle")
+	public boolean aimlockborder = false;
 
 	// ---------------- Boss Bar ----------------
 	@Opt(name = "Show Golem Bossbar", category = "Statue and Boss Bar", sub = "Boss bar", desc = "Shows a Bossbar for the Endstone Protector")
@@ -281,81 +317,81 @@ public final class Settings {
 
 	@Opt(name = "Kills", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows amount of Kills", parent = "gloottracker", chip = true)
 	public boolean gloottrackerkills = true;
-	@Opt(name = "Time since last Kill", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows time since last Kill", parent = "gloottracker", chip = true)
+	@Opt(name = "Since last kill", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows time since last Kill", parent = "gloottracker", chip = true)
 	public boolean gloottrackersincelastkill = true;
-	@Opt(name = "Last Hits", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows amount of Last Hits", parent = "gloottracker", chip = true)
+	@Opt(name = "Last hits", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows amount of Last Hits", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackerlasthits = false;
-	@Opt(name = "Time since last hit", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows time since last hit", parent = "gloottracker", chip = true)
+	@Opt(name = "Since last hit", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows time since last hit", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackersincelasthit = false;
-	@Opt(name = "Last hit percentage", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows last hit average", parent = "gloottracker", chip = true)
+	@Opt(name = "Last hit %", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows last hit average", parent = "gloottracker", chip = true)
 	public boolean gloottrackerlasthitavg = true;
-	@Opt(name = "Last damage", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows last damage", parent = "gloottracker", chip = true)
+	@Opt(name = "Last damage", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows last damage", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackerlastdamage = false;
-	@Opt(name = "Avg damage", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows avg damage (last 10)", parent = "gloottracker", chip = true)
+	@Opt(name = "Avg damage", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows avg damage (last 10)", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackeravgdamage = false;
-	@Opt(name = "Last dps", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows last dps", parent = "gloottracker", chip = true)
+	@Opt(name = "Last DPS", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows last dps", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackerlastdps = false;
-	@Opt(name = "Avg dps", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows avg dps (last 10)", parent = "gloottracker", chip = true)
+	@Opt(name = "Avg DPS", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows avg dps (last 10)", parent = "gloottracker", chip = true)
 	public boolean gloottrackeravgdps = true;
-	@Opt(name = "Last Since S4 Time", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows last Since S4 Time", parent = "gloottracker", chip = true)
+	@Opt(name = "Last since S4", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows last Since S4 Time", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackerlastsinces4time = false;
-	@Opt(name = "Avg Since S4 Time", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows avg Since S4 Time (last 10)", parent = "gloottracker", chip = true)
+	@Opt(name = "Avg since S4", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows avg Since S4 Time (last 10)", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackeravgsinces4time = true;
-	@Opt(name = "Last Delay Time", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows last Delay Time", parent = "gloottracker", chip = true)
+	@Opt(name = "Last delay", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows last Delay Time", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackerlastdelaytime = false;
-	@Opt(name = "Avg Delay Time", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows avg Delay Time (last 10)", parent = "gloottracker", chip = true)
+	@Opt(name = "Avg delay", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows avg Delay Time (last 10)", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackeravgdelaytime = false;
-	@Opt(name = "Last Fight Time", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows last Fight Time", parent = "gloottracker", chip = true)
+	@Opt(name = "Last fight time", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows last Fight Time", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackerlastfighttime = false;
-	@Opt(name = "Avg Fight Time", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows avg Fight Time (last 10)", parent = "gloottracker", chip = true)
+	@Opt(name = "Avg fight time", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows avg Fight Time (last 10)", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackeravgfighttime = true;
-	@Opt(name = "Last position", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows last position", parent = "gloottracker", chip = true)
+	@Opt(name = "Last position", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows last position", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackerlastposition = false;
-	@Opt(name = "Zealot kills", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows total Zealot kills", parent = "gloottracker", chip = true)
+	@Opt(name = "Zealot kills", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows total Zealot kills", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackerzealots = false;
 	@Opt(name = "Runecrafting XP", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows total earned Runecrafting XP", parent = "gloottracker", chip = true)
 	public boolean gloottrackerrunecraftingxp = true;
-	@Opt(name = "Bits", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows total earned Bits", parent = "gloottracker", chip = true)
+	@Opt(name = "Bits", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows total earned Bits", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackerbits = false;
-	@Opt(name = "Enstone Rose", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows amount of Endstone Rose", parent = "gloottracker", chip = true)
+	@Opt(name = "End Stone Roses", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows amount of Endstone Rose", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackerendstonerose = false;
-	@Opt(name = "Enchanted End Stone", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows amount of Enchanted End Stone", parent = "gloottracker", chip = true)
+	@Opt(name = "Enchanted End Stone", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows amount of Enchanted End Stone", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackerenchantedendstone = false;
-	@Opt(name = "Crystal Fragments", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows amount of Crystal Fragments", parent = "gloottracker", chip = true)
+	@Opt(name = "Crystal Fragments", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows amount of Crystal Fragments", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackercrystalfragments = false;
 	@Opt(name = "Epic Golem Pets", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows amount of Epic Golem Pets", parent = "gloottracker", chip = true)
 	public boolean gloottrackerepicgolempets = true;
-	@Opt(name = "Time since last Epic Golem Pet", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows time since last Epic Golem Pet", parent = "gloottracker", chip = true)
+	@Opt(name = "Epic pet: last drop", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows time since last Epic Golem Pet", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackersinceepicgolempet = false;
-	@Opt(name = "Epic Golem Pet percentage", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows Epic Golem Pet average", parent = "gloottracker", chip = true)
+	@Opt(name = "Epic pet %", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows Epic Golem Pet average", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackerepicgolempetavg = true;
 	@Opt(name = "Legendary Golem Pets", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows amount of Legendary Golem Pets", parent = "gloottracker", chip = true)
 	public boolean gloottrackerlegendarygolempets = true;
-	@Opt(name = "Time since last Legendary Golem Pet", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows time since last Legendary Golem Pet", parent = "gloottracker", chip = true)
+	@Opt(name = "Legendary pet: last drop", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows time since last Legendary Golem Pet", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackersincelegendarygolempet = false;
-	@Opt(name = "Legendary Golem Pet percentage", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows Legendary Golem Pet average", parent = "gloottracker", chip = true)
+	@Opt(name = "Legendary pet %", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows Legendary Golem Pet average", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackerlegendarygolempetavg = true;
 	@Opt(name = "Tier Boost Cores", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows amount of Tier Boost Cores", parent = "gloottracker", chip = true)
 	public boolean gloottrackertierboostcore = true;
-	@Opt(name = "Time since last Tier Boost Core", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows time since last Tier Boost Core", parent = "gloottracker", chip = true)
+	@Opt(name = "Core: last drop", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows time since last Tier Boost Core", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackersincetierboostcore = true;
-	@Opt(name = "Tier Boost Core percentage", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows Tier Boost Core average", parent = "gloottracker", chip = true)
+	@Opt(name = "Core %", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows Tier Boost Core average", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackertierboostcoreavg = true;
 	@Opt(name = "Protection VII Books", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows amount of Protection VII Books", parent = "gloottracker", chip = true)
 	public boolean gloottrackerprotbook = true;
-	@Opt(name = "Time since last Protection VII Book", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows time since last Protection VII Book", parent = "gloottracker", chip = true)
+	@Opt(name = "Protection VII: last drop", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows time since last Protection VII Book", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackersinceprotbook = false;
-	@Opt(name = "Protection VII Book percentage", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows Protection VII Book average", parent = "gloottracker", chip = true)
+	@Opt(name = "Protection VII %", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows Protection VII Book average", parent = "gloottracker", chip = true, more = true)
 	public boolean gloottrackerprotbookavg = true;
 	@Opt(name = "Highest Damage", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows your highest damage on one Golem", parent = "gloottracker", chip = true)
 	public boolean pblinedamage = true;
 	@Opt(name = "Highest DPS", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows your highest DPS on one Golem", parent = "gloottracker", chip = true)
 	public boolean pblinedps = true;
-	@Opt(name = "Fastest Fight", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows the shortest Golem fight you were in", parent = "gloottracker", chip = true)
+	@Opt(name = "Fastest Fight", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows the shortest Golem fight you were in", parent = "gloottracker", chip = true, more = true)
 	public boolean pblinefight = false;
-	@Opt(name = "Best Position", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows your best damage leaderboard position", parent = "gloottracker", chip = true)
+	@Opt(name = "Best Position", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows your best damage leaderboard position", parent = "gloottracker", chip = true, more = true)
 	public boolean pblineposition = false;
-	@Opt(name = "Highest Loot Quality", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows your highest loot quality (needs Drop Quality on)", parent = "gloottracker", chip = true)
+	@Opt(name = "Highest Loot Quality", category = "Loot Tracker", sub = "Golem Stats lines", desc = "Shows your highest loot quality (needs Drop Quality on)", parent = "gloottracker", chip = true, more = true)
 	public boolean pblinequality = false;
 
 	// ---------------- Personal Bests ----------------

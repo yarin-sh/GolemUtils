@@ -1,3 +1,10 @@
+# GolemUtils 1.1.1
+
+- **Loot Tracker → Golem Stats lines** is shorter: only the main lines show (kills, since last kill, last hit %, avg DPS, Runecrafting XP, the four rare drops, highest damage and DPS). The other 28 sit behind a **▸ more** chip, which also says how many of them are on.
+- Shorter line names, e.g. "Since last kill", "Last hit %", "Core: last drop", "Epic pet %". Fixed the "Enstone Rose" typo.
+- **Aim lock status** ("Aim lock armed" / "AIM LOCKED") is a normal HUD text now: move it with `/gu move`, or hide it with **Combat → Aim lock → Show aim lock status**. It starts under the crosshair like before.
+- **Aim hint** ("Aim ↑ ↓ → ←" and "Arrow flight") is a movable HUD text too: move it with `/gu move`, hide it with **Combat → Aim helper → Show aim hint**, or hide only the flight time with **Show arrow flight time**.
+
 # GolemUtils 1.1.0
 
 ## Cleaner settings
