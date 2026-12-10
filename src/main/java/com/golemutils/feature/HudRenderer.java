@@ -57,6 +57,7 @@ public final class HudRenderer {
 	public static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null || mc.gui.hud.isHidden()) return;
+		placeCrosshairTexts();
 		renderBossbar(g, mc);
 		renderTexts(g, mc);
 		PrefireRenderer.renderHud(g, mc);
@@ -152,7 +153,78 @@ public final class HudRenderer {
 					s -> s.dcountdowna, (s, v) -> s.dcountdowna = v, s -> color(s.dcountdowncall, s.dcountdownc), s -> s.dcountdownownstyle ? s.dcountdownshadow : s.hudshadow, s -> s.dcountdownownstyle ? s.dcountdownbg : s.hudbg, s -> s.dcountdownownstyle ? s.dcountdownborder : s.hudborder,
 					() -> GolemTracker.dCountdownToggle,
 					() -> "Dragon: " + countdown((GolemTracker.dCountdownStart - System.currentTimeMillis()) / 1000.0 + 9) + "s",
-					"Dragon: 7.0s"));
+					"Dragon: 7.0s"),
+			new Element("aimlock", "Aim Lock", () -> GolemData.INSTANCE.aimLock,
+					s -> s.aimlockhud, (s, v) -> s.aimlockhud = v, s -> s.aimlocks, (s, v) -> s.aimlocks = v,
+					s -> s.aimlocka, (s, v) -> s.aimlocka = v, s -> color(s.colorforalltoggle, s.aimlockc), s -> s.aimlockownstyle ? s.aimlockshadow : s.hudshadow, s -> s.aimlockownstyle ? s.aimlockbg : s.hudbg, s -> s.aimlockownstyle ? s.aimlockborder : s.hudborder,
+					() -> Settings.INSTANCE.aimlock,
+					() -> PrefireRenderer.isAimLocked() ? "&#ffaa00AIM LOCKED" : "Aim lock armed", "Aim lock armed"),
+			new Element("aimhint", "Aim Hint", () -> GolemData.INSTANCE.aimHint,
+					s -> s.aimhinthud, (s, v) -> s.aimhinthud = v, s -> s.aimhints, (s, v) -> s.aimhints = v,
+					s -> s.aimhinta, (s, v) -> s.aimhinta = v, s -> color(s.colorforalltoggle, s.aimhintc), s -> s.aimhintownstyle ? s.aimhintshadow : s.hudshadow, s -> s.aimhintownstyle ? s.aimhintbg : s.hudbg, s -> s.aimhintownstyle ? s.aimhintborder : s.hudborder,
+					() -> PrefireRenderer.aimHintText() != null,
+					() -> { String t = PrefireRenderer.aimHintText(); return t == null ? "" : t; },
+					"&#55ffffAim ↑1.2° →0.4°\nArrow flight 1.1s"));
+
+	/**
+	 * Finds a HUD element by id.
+	 *
+	 * @param id element id
+	 * @return the element
+	 */
+	public static Element element(String id) {
+		for (Element e : ELEMENTS) if (e.id().equals(id)) return e;
+		throw new IllegalArgumentException(id);
+	}
+
+	/**
+	 * Whether an element is drawn right now (on, and showing), outside the Edit HUD screen.
+	 *
+	 * @param e element
+	 * @return true if it is on screen
+	 */
+	public static boolean showing(Element e) {
+		Settings s = Settings.INSTANCE;
+		return s.overall && GolemTracker.active() && e.visible().get(s) && e.live().getAsBoolean();
+	}
+
+	/**
+	 * Height an element takes on screen right now.
+	 *
+	 * @param font font
+	 * @param e    element
+	 * @return height in GUI pixels
+	 */
+	public static float height(Font font, Element e) {
+		Settings s = Settings.INSTANCE;
+		float[] b = bounds(font, e.text().get(), e.pos().get(), e.align().get(s), e.size().get(s));
+		return b[3] - b[1];
+	}
+
+	/**
+	 * Puts the aim lock status and the aim hint under the crosshair (where they used to be fixed) the
+	 * first time they are drawn, since the screen size isn't known before that. Does nothing to a text
+	 * that already has a position.
+	 */
+	public static void placeCrosshairTexts() {
+		var window = Minecraft.getInstance().getWindow();
+		int x = window.getGuiScaledWidth() / 2, y = window.getGuiScaledHeight() / 2;
+		place(GolemData.INSTANCE.aimLock, x, y + 12);
+		place(GolemData.INSTANCE.aimHint, x, y + 22);
+	}
+
+	/**
+	 * Sets a position if it hasn't been placed yet (negative x).
+	 *
+	 * @param p position
+	 * @param x default x
+	 * @param y default y
+	 */
+	private static void place(GolemData.Pos p, int x, int y) {
+		if (p.x >= 0) return;
+		p.x = x;
+		p.y = y;
+	}
 
 	/**
 	 * @return the "Since S4" timer text

@@ -74,6 +74,7 @@ public class HudEditScreen extends Screen {
 		super(Component.literal("Edit GolemUtils HUD"));
 		this.parent = parent;
 		Settings s = Settings.INSTANCE;
+		HudRenderer.placeCrosshairTexts();
 		for (HudRenderer.Element e : HudRenderer.ELEMENTS) {
 			GolemData.Pos p = e.pos().get();
 			original.add(new Snapshot(p.x, p.y, e.size().get(s), e.align().get(s), e.visible().get(s)));

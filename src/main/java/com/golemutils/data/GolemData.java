@@ -112,6 +112,10 @@ public final class GolemData {
 	@SerializedName("GolemCountdown") public Pos golemCountdown = new Pos(150, 30);
 	@SerializedName("GolemSinceS4") public Pos golemSinceS4 = new Pos(150, 40);
 	@SerializedName("DragonCountdown") public Pos dragonCountdown = new Pos(150, 50);
+	/** Aim lock status text. A negative x means "not placed yet": it is then put under the crosshair. */
+	@SerializedName("AimLock") public Pos aimLock = new Pos(-1, -1);
+	/** Aim hint text ("Aim ↑ ↓", arrow flight). A negative x means "not placed yet", like {@link #aimLock}. */
+	@SerializedName("AimHint") public Pos aimHint = new Pos(-1, -1);
 	@SerializedName("GolemLootTracker") public LootTracker lootTracker = new LootTracker();
 	/** Saved prefire block per statue location name (e.g. "Middle Front") as [x, y, z]. */
 	@SerializedName("PrefireSpots") public Map<String, int[]> prefireSpots = new LinkedHashMap<>();
@@ -155,6 +159,8 @@ public final class GolemData {
 		if (golemCountdown == null) golemCountdown = new Pos(150, 30);
 		if (golemSinceS4 == null) golemSinceS4 = new Pos(150, 40);
 		if (dragonCountdown == null) dragonCountdown = new Pos(150, 50);
+		if (aimLock == null) aimLock = new Pos(-1, -1);
+		if (aimHint == null) aimHint = new Pos(-1, -1);
 		if (lootTracker == null) lootTracker = new LootTracker();
 		if (prefireSpots == null) prefireSpots = new LinkedHashMap<>();
 		if (golemSpawns == null) golemSpawns = new LinkedHashMap<>();

@@ -498,37 +498,17 @@ public final class PrefireRenderer {
 		int x = g.guiWidth() / 2;
 		int y = g.guiHeight() / 2 + 12;
 
-		if (aimLocked) {
-			centered(g, font, "AIM LOCKED", x, y, WARN);
-			y += 10;
-		} else if (Settings.INSTANCE.aimlock) {
-			centered(g, font, "Aim lock armed", x, y, GRAY);
-			y += 10;
+		// The aim lock status and aim hint are movable HUD texts now (HudRenderer "aimlock", "aimhint").
+		// Lines below start under them while they are still at their default spot, so nothing overlaps.
+		for (String id : new String[]{"aimlock", "aimhint"}) {
+			HudRenderer.Element e = HudRenderer.element(id);
+			GolemData.Pos p = e.pos().get();
+			if (HudRenderer.showing(e) && p.x == x && Math.abs(p.y - y) <= 10) {
+				y = (int) Math.ceil(p.y + HudRenderer.height(font, e)) + 1;
+			}
 		}
 		if (autoMissingSpawn != null) {
 			centered(g, font, "No Golem spawn point for " + autoMissingSpawn + " yet (/golemutils prefire mark)", x, y, GRAY);
-			y += 10;
-		}
-		if (s.prefireaim && liveOutOfRange) {
-			centered(g, font, "Too far to reach the Golem spawn", x, y, BAD);
-			y += 10;
-		} else if (s.prefireaim && liveAim != null) {
-			float pitch = mc.player.getXRot(), yaw = mc.player.getYRot();
-			double dPitch = liveAim.pitch() - pitch; // negative = look further up
-			double dYaw = Mth.wrapDegrees(liveAim.yaw() - yaw); // positive = turn right
-			// Yaw matters less the steeper you look.
-			double dYawEff = dYaw * Math.cos(Math.toRadians(liveAim.pitch()));
-			boolean onTarget = Math.abs(dPitch) < ON_TARGET_DEG && Math.abs(dYawEff) < ON_TARGET_DEG;
-			String text;
-			if (onTarget) {
-				text = "Aim OK";
-			} else {
-				text = "Aim " + (dPitch < 0 ? "↑" : "↓") + TextUtil.fixed(Math.abs(dPitch), 1) + "° "
-						+ (dYaw > 0 ? "→" : "←") + TextUtil.fixed(Math.abs(dYawEff), 1) + "°";
-			}
-			centered(g, font, text, x, y, onTarget ? GOOD : AIM_COLOR);
-			y += 10;
-			centered(g, font, "Arrow flight " + TextUtil.fixed(liveAim.seconds(), 1) + "s", x, y, GRAY);
 			y += 10;
 		}
 
@@ -544,6 +524,39 @@ public final class PrefireRenderer {
 				centered(g, font, "SHOOT! " + TextUtil.fixed(left, 1) + "s" + extra, x, y, BAD);
 			}
 		}
+	}
+
+	/**
+	 * Builds the aim hint HUD text: how far to turn ("Aim ↑ ↓ → ←", or "Aim OK" in green), then the
+	 * arrow flight time if that is on, or a red "Too far" line when the spawn can't be reached.
+	 *
+	 * @return the text with color codes, or null when there is nothing to show
+	 */
+	public static String aimHintText() {
+		Settings s = Settings.INSTANCE;
+		var player = Minecraft.getInstance().player;
+		if (!s.prefireaim || player == null) return null;
+		if (liveOutOfRange) return hex(BAD) + "Too far to reach the Golem spawn";
+		ArrowSolver.Aim aim = liveAim;
+		if (aim == null) return null;
+		double dPitch = aim.pitch() - player.getXRot(); // negative = look further up
+		double dYaw = Mth.wrapDegrees(aim.yaw() - player.getYRot()); // positive = turn right
+		// Yaw matters less the steeper you look.
+		double dYawEff = dYaw * Math.cos(Math.toRadians(aim.pitch()));
+		boolean onTarget = Math.abs(dPitch) < ON_TARGET_DEG && Math.abs(dYawEff) < ON_TARGET_DEG;
+		String text = onTarget ? hex(GOOD) + "Aim OK"
+				: hex(AIM_COLOR) + "Aim " + (dPitch < 0 ? "↑" : "↓") + TextUtil.fixed(Math.abs(dPitch), 1) + "° "
+						+ (dYaw > 0 ? "→" : "←") + TextUtil.fixed(Math.abs(dYawEff), 1) + "°";
+		if (s.aimhintflight) text += "\nArrow flight " + TextUtil.fixed(aim.seconds(), 1) + "s";
+		return text;
+	}
+
+	/**
+	 * @param argb a color
+	 * @return its "&amp;#rrggbb" code
+	 */
+	private static String hex(int argb) {
+		return String.format("&#%06x", argb & 0xFFFFFF);
 	}
 
 	private static void centered(GuiGraphicsExtractor g, Font font, String text, int x, int y, int argb) {
