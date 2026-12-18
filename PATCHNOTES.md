@@ -1,4 +1,4 @@
-# Next update (not released yet)
+# GolemUtils 1.2.0
 
 - **Minecraft 26.3** support (this version only runs on 26.3).
 - **Ceiling check for prefire spots:** the arrow arc now keeps a safety margin free around it (above, below and to the sides), so suggested and auto spots avoid ceilings and wall edges the arrow could clip. Change it with **Combat → Prefire spots → Arc safety margin** (default 0.3 blocks).
