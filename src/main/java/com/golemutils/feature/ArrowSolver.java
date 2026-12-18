@@ -236,8 +236,16 @@ public final class ArrowSolver {
 	}
 
 	/**
-	 * Checks that no block is in the way of the predicted path. Blocks within {@code ignoreRadius}
-	 * of the target (e.g. the statue the Golem rises from) don't count.
+	 * @return the safety margin around the arc from the settings, in blocks
+	 */
+	public static double margin() {
+		return Settings.INSTANCE.prefireclearance / 10.0;
+	}
+
+	/**
+	 * Checks that no block is in the way of the predicted path, keeping the margin setting free
+	 * around it (above, below and to both sides), so a slightly-off shot doesn't clip a ceiling.
+	 * Blocks within {@code ignoreRadius} of the target (e.g. the statue the Golem rises from) don't count.
 	 *
 	 * @param level        the world
 	 * @param path         predicted arrow positions
@@ -246,12 +254,61 @@ public final class ArrowSolver {
 	 * @return true if the path is clear
 	 */
 	public static boolean pathClear(Level level, List<Vec3> path, Vec3 target, double ignoreRadius) {
+		return blockedAt(level, path, target, ignoreRadius) == null;
+	}
+
+	/**
+	 * Finds the first block in the way of the predicted path (see {@link #pathClear}). The exact arc
+	 * is checked first; the margin lines are only checked when it is clear. Margin hits within 1.5
+	 * blocks of the launch point are ignored, since they are just the walls around where you stand.
+	 *
+	 * @param level        the world
+	 * @param path         predicted arrow positions
+	 * @param target       the target point
+	 * @param ignoreRadius radius around the target where hits are ignored
+	 * @return where the arrow would hit a block, or null if the path is clear
+	 */
+	public static Vec3 blockedAt(Level level, List<Vec3> path, Vec3 target, double ignoreRadius) {
+		if (path.size() < 2) return null;
+		Vec3 hit = firstHit(level, path, Vec3.ZERO, target, ignoreRadius, null, 0);
+		if (hit != null) return hit;
+		double m = margin();
+		if (m <= 0) return null;
+		Vec3 start = path.get(0), end = path.get(path.size() - 1);
+		double hx = end.x - start.x, hz = end.z - start.z, len = Math.hypot(hx, hz);
+		// Sideways = horizontal and at right angles to the shot (any horizontal direction if it goes straight up).
+		Vec3 side = len < 1.0E-6 ? new Vec3(m, 0, 0) : new Vec3(-hz / len * m, 0, hx / len * m);
+		for (Vec3 offset : new Vec3[]{new Vec3(0, m, 0), new Vec3(0, -m, 0), side, side.scale(-1)}) {
+			hit = firstHit(level, path, offset, target, ignoreRadius, start, 1.5);
+			if (hit != null) return hit;
+		}
+		return null;
+	}
+
+	/**
+	 * Follows the path moved by an offset and returns the first block hit.
+	 *
+	 * @param level        the world
+	 * @param path         predicted arrow positions
+	 * @param offset       how far to move every point
+	 * @param target       the target point
+	 * @param ignoreRadius radius around the target where hits are ignored
+	 * @param start        launch point, or null to not ignore hits near it
+	 * @param startRadius  radius around the launch point where hits are ignored
+	 * @return the hit position, or null if nothing is hit
+	 */
+	private static Vec3 firstHit(Level level, List<Vec3> path, Vec3 offset, Vec3 target, double ignoreRadius,
+			Vec3 start, double startRadius) {
 		for (int i = 1; i < path.size(); i++) {
-			Vec3 a = path.get(i - 1), b = path.get(i);
+			Vec3 a = path.get(i - 1).add(offset), b = path.get(i).add(offset);
 			BlockHitResult hit = level.clip(new ClipContext(a, b, ClipContext.Block.COLLIDER,
 					ClipContext.Fluid.NONE, CollisionContext.empty()));
-			if (hit.getType() != HitResult.Type.MISS && hit.getLocation().distanceTo(target) > ignoreRadius) return false;
+			if (hit.getType() == HitResult.Type.MISS) continue;
+			Vec3 at = hit.getLocation();
+			if (at.distanceTo(target) <= ignoreRadius) continue;
+			if (start != null && at.distanceTo(start) <= startRadius) continue;
+			return at;
 		}
-		return true;
+		return null;
 	}
 }

@@ -59,8 +59,6 @@ public final class PrefireRenderer {
 	private static List<PrefireFinder.Candidate> suggestions = List.of();
 	private static int suggestIndex;
 
-	/** Range (horizontal blocks) of the auto prefire spot. */
-	private static final double AUTO_RANGE = 30.0;
 	/** Ticks to wait before searching again when no spot was found. */
 	private static final int AUTO_RETRY_TICKS = 100;
 
@@ -85,6 +83,18 @@ public final class PrefireRenderer {
 	private static ArrowSolver.Aim liveAim;
 	private static Vec3 liveEye;
 	private static boolean liveOutOfRange;
+	/** Where the live arc hits a block (null = clear), and the aim it was checked for. */
+	private static Vec3 liveBlocked;
+	private static ArrowSolver.Aim liveCheckedFor;
+	private static long liveCheckedAt;
+
+	// Blocked check of the shown prefire spot (from its block, not where you stand), refreshed now and then.
+	private static BlockPos spotCheckedPos;
+	private static Vec3 spotCheckedTarget;
+	private static long spotCheckedAt;
+	private static boolean spotBlocked;
+	/** How often (ticks) the blocked checks are redone even if nothing moved, in case blocks changed. */
+	private static final int RECHECK_TICKS = 40;
 
 	/**
 	 * Stores a new set of suggestions for a statue location and shows the first one.
@@ -146,16 +156,20 @@ public final class PrefireRenderer {
 
 	/**
 	 * Works out which prefire spot to show this tick: the saved one for the Golem's current location
-	 * during its stages, else (auto mode) the spot of the statue the Golem is currently at, at any stage, while you are within 30 blocks of it.
+	 * during its stages, else (auto mode) the spot of the statue the Golem is currently at, at any stage.
+	 * Either is only shown while you are within the "Prefire spot range" setting of it.
 	 *
 	 * @return the spot, or null
 	 */
 	private static Shown computeShown() {
 		autoMissingSpawn = null;
-		BlockPos saved = currentSpot();
-		if (saved != null) return new Shown(GolemTracker.loc, saved, false);
 		Settings s = Settings.INSTANCE;
 		var mc = Minecraft.getInstance();
+		BlockPos saved = currentSpot();
+		if (saved != null) {
+			return mc.player != null && horizontal(mc.player.position(), Vec3.atBottomCenterOf(saved)) <= s.prefirerange
+					? new Shown(GolemTracker.loc, saved, false) : null;
+		}
 		if (!s.overall || !s.prefireauto || !GolemTracker.active() || mc.player == null || mc.level == null) return null;
 
 		// Only the statue the Golem is currently at (any stage), and only within range of it.
@@ -163,7 +177,7 @@ public final class PrefireRenderer {
 		if (!GolemTracker.isSpotName(nearest)) return null;
 		Vec3 center = SpawnRecorder.spawnPoint(nearest);
 		if (center == null) center = GolemTracker.golemPoint(nearest);
-		if (Math.hypot(mc.player.getX() - center.x, mc.player.getZ() - center.z) > AUTO_RANGE) return null;
+		if (horizontal(mc.player.position(), center) > s.prefirerange) return null;
 		int[] p = GolemData.INSTANCE.prefireSpots.get(nearest);
 		if (p != null && p.length == 3) return new Shown(nearest, new BlockPos(p[0], p[1], p[2]), false);
 
@@ -323,12 +337,21 @@ public final class PrefireRenderer {
 		}
 		if (GolemTracker.stage == 0 || GolemTracker.stage == GolemTracker.STAGE_SPAWNED || !holdingLockItem(player)) return;
 		Vec3 target = liveTarget();
-		if (target == null) return;
+		if (target == null || horizontal(player.position(), target) > s.aimlockrange) return;
 		ArrowSolver.Aim aim = ArrowSolver.solve(player.getEyePosition(), target);
 		if (aim == null) return;
 		double[] err = aimError(player, aim);
 		double limit = wasLocked ? LOCK_DRIFT_DEG : ON_TARGET_DEG;
 		aimLocked = Math.abs(err[0]) < limit && Math.abs(err[1]) < limit;
+	}
+
+	/**
+	 * @param a a point
+	 * @param b another point
+	 * @return the horizontal distance between them
+	 */
+	private static double horizontal(Vec3 a, Vec3 b) {
+		return Math.hypot(a.x - b.x, a.z - b.z);
 	}
 
 	/**
@@ -352,7 +375,10 @@ public final class PrefireRenderer {
 		ticks++;
 		shown = computeShown();
 		updateAimLock();
-		if (shown != null) outline(shown.pos().below(), s.prefirec); // highlight the block you stand on
+		if (shown != null) {
+			outline(shown.pos().below(), s.prefirec); // highlight the block you stand on
+			spotBlocked(shown);
+		}
 
 		PrefireFinder.Candidate c = currentSuggestion();
 		if (c != null) {
@@ -375,8 +401,54 @@ public final class PrefireRenderer {
 			liveOutOfRange = true;
 			return;
 		}
+		// The solver returns the same object while you don't move, so only re-check when it changes.
+		if (liveAim != liveCheckedFor || ticks - liveCheckedAt >= RECHECK_TICKS) {
+			liveBlocked = blockedArc(liveAim.path(), target);
+			liveCheckedFor = liveAim;
+			liveCheckedAt = ticks;
+		}
 		cube(eye.add(liveAim.direction().scale(POINTER_DISTANCE)), 0.3, AIM_COLOR);
-		if (s.prefirearc) drawArcs(liveAim.path(), AIM_COLOR);
+		if (s.prefirearc) drawArcs(liveAim.path(), liveBlocked != null ? BAD : AIM_COLOR);
+		if (liveBlocked != null) cube(liveBlocked, 0.4, BAD);
+	}
+
+	/**
+	 * Checks an arc (and the side arrows' arcs when "Aim for all 3 Terminator arrows" is on) for blocks.
+	 *
+	 * @param path   the middle arrow's path
+	 * @param target the Golem spawn point
+	 * @return where it hits a block, or null if all arcs are clear
+	 */
+	private static Vec3 blockedArc(List<Vec3> path, Vec3 target) {
+		var level = Minecraft.getInstance().level;
+		if (level == null) return null;
+		Vec3 hit = ArrowSolver.blockedAt(level, path, target, PrefireFinder.IGNORE_RADIUS);
+		if (hit != null || !Settings.INSTANCE.prefirethreearrows || Settings.INSTANCE.prefirespread == 0) return hit;
+		double deg = ArrowSolver.spreadDegrees();
+		hit = ArrowSolver.blockedAt(level, ArrowSolver.sidePath(path, deg), target, PrefireFinder.IGNORE_RADIUS);
+		return hit != null ? hit : ArrowSolver.blockedAt(level, ArrowSolver.sidePath(path, -deg), target, PrefireFinder.IGNORE_RADIUS);
+	}
+
+	/**
+	 * Whether the arrow arc from the shown prefire spot hits a block, checked from that block (as if
+	 * you stood on it). Cached; redone when the spot or spawn point changes or every few seconds.
+	 *
+	 * @param sh the shown spot
+	 * @return true if the arc from there is blocked
+	 */
+	private static boolean spotBlocked(Shown sh) {
+		Vec3 target = SpawnRecorder.spawnPoint(sh.location());
+		if (target == null) return false;
+		if (sh.pos().equals(spotCheckedPos) && target.equals(spotCheckedTarget) && ticks - spotCheckedAt < RECHECK_TICKS) {
+			return spotBlocked;
+		}
+		Vec3 eye = new Vec3(sh.pos().getX() + 0.5, sh.pos().getY() + PrefireFinder.EYE, sh.pos().getZ() + 0.5);
+		ArrowSolver.Aim aim = ArrowSolver.solve(eye, target);
+		spotBlocked = aim != null && blockedArc(aim.path(), target) != null;
+		spotCheckedPos = sh.pos();
+		spotCheckedTarget = target;
+		spotCheckedAt = ticks;
+		return spotBlocked;
 	}
 
 	/**
@@ -446,8 +518,9 @@ public final class PrefireRenderer {
 	public static void renderLabel(LevelRenderContext ctx) {
 		Shown sh = shown;
 		if (sh != null && Settings.INSTANCE.prefirelabel) {
-			label(ctx, Vec3.atBottomCenterOf(sh.pos()).add(0, 1.3, 0), sh.auto() ? "PREFIRE (auto)" : "PREFIRE",
-					Settings.INSTANCE.prefirec, true);
+			boolean blocked = spotBlocked && sh.pos().equals(spotCheckedPos);
+			String text = (sh.auto() ? "PREFIRE (auto)" : "PREFIRE") + (blocked ? " - arc blocked!" : "");
+			label(ctx, Vec3.atBottomCenterOf(sh.pos()).add(0, 1.3, 0), text, blocked ? BAD : Settings.INSTANCE.prefirec, true);
 		}
 		PrefireFinder.Candidate c = currentSuggestion();
 		if (c != null) {
@@ -478,7 +551,7 @@ public final class PrefireRenderer {
 		PoseStack pose = ctx.poseStack();
 		pose.pushPose();
 		pose.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
-		pose.mulPose(ctx.levelState().cameraRenderState.orientation);
+		pose.rotate(ctx.levelState().cameraRenderState.orientation);
 		pose.scale(scale, -scale, scale);
 		ctx.submitNodeCollector().submitText(pose, -font.width(seq) / 2f, -font.lineHeight / 2f, seq, false,
 				Font.DisplayMode.SEE_THROUGH, LightCoordsUtil.FULL_BRIGHT, argb, BACKGROUND, 0);
@@ -547,6 +620,7 @@ public final class PrefireRenderer {
 		String text = onTarget ? hex(GOOD) + "Aim OK"
 				: hex(AIM_COLOR) + "Aim " + (dPitch < 0 ? "↑" : "↓") + TextUtil.fixed(Math.abs(dPitch), 1) + "° "
 						+ (dYaw > 0 ? "→" : "←") + TextUtil.fixed(Math.abs(dYawEff), 1) + "°";
+		if (liveBlocked != null && aim == liveCheckedFor) text += "\n" + hex(BAD) + "Arc blocked! Move a bit or pick another spot";
 		if (s.aimhintflight) text += "\nArrow flight " + TextUtil.fixed(aim.seconds(), 1) + "s";
 		return text;
 	}

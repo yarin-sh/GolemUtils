@@ -9,6 +9,7 @@ import com.golemutils.feature.PrefireRenderer;
 import com.golemutils.util.Palette;
 import com.golemutils.util.TextUtil;
 import net.fabricmc.loader.api.FabricLoader;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -90,13 +91,13 @@ public final class ConfigScreen extends Screen {
 	/** How long (ms) the mouse must rest on a row before its description shows. */
 	private static final long TIP_DELAY = 450;
 
-	// GLFW key codes.
-	private static final int KEY_ESCAPE = 256;
-	private static final int KEY_ENTER = 257;
-	private static final int KEY_KP_ENTER = 335;
-	private static final int KEY_BACKSPACE = 259;
-	private static final int KEY_F = 70;
-	private static final int KEY_V = 86;
+	// Key codes, from Minecraft (the raw numbers changed in 26.3).
+	private static final int KEY_ESCAPE = InputConstants.KEY_ESCAPE;
+	private static final int KEY_ENTER = InputConstants.KEY_RETURN;
+	private static final int KEY_KP_ENTER = InputConstants.KEY_NUMPADENTER;
+	private static final int KEY_BACKSPACE = InputConstants.KEY_BACKSPACE;
+	private static final int KEY_F = InputConstants.KEY_F;
+	private static final int KEY_V = InputConstants.KEY_V;
 
 	/**
 	 * A button shown as a row in a group.
@@ -207,6 +208,21 @@ public final class ConfigScreen extends Screen {
 	private final List<Hotspot> hotspots = new ArrayList<>();
 	private final Map<Field, TextField> colorFields = new HashMap<>();
 	private final Map<Field, TextField> listFields = new HashMap<>();
+	private final Map<Field, TextField> sliderFields = new HashMap<>();
+	/**
+	 * A slider drawn this frame, for scrolling over it.
+	 *
+	 * @param field the setting
+	 * @param opt   its annotation (range)
+	 * @param x1    left (value text)
+	 * @param y1    top
+	 * @param x2    right (end of the track)
+	 * @param y2    bottom
+	 */
+	private record SliderArea(Field field, Opt opt, int x1, int y1, int x2, int y2) {}
+	private final List<SliderArea> sliders = new ArrayList<>();
+	/** Description to draw on top of everything at the end of the frame, or null. */
+	private String tipText;
 	private final TextField search = new TextField(40, "Search settings...");
 	private final String version;
 	private TextField focused;
@@ -325,6 +341,8 @@ public final class ConfigScreen extends Screen {
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		super.extractRenderState(g, mouseX, mouseY, partialTick);
 		hotspots.clear();
+		sliders.clear();
+		tipText = null;
 		pw = Math.min(width - 20, 620);
 		ph = Math.min(height - 20, 380);
 		px = (width - pw) / 2;
@@ -346,6 +364,10 @@ public final class ConfigScreen extends Screen {
 		drawSidebar(g, mouseX, mouseY);
 		drawContent(g, mouseX, mouseY);
 		if (picker != null) picker.render(g, font, mouseX, mouseY);
+		if (tipText != null) {
+			g.nextStratum(); // above all rows, lines and the scrollbar (text would otherwise draw over the box)
+			drawTip(g, tipText, mouseX, mouseY);
+		}
 	}
 
 	/**
@@ -365,7 +387,7 @@ public final class ConfigScreen extends Screen {
 		search.setBounds(px + pw - 8 - sw, py + 6, sw, 14);
 		search.render(g, mx, my, search == focused);
 		addHot(search.x, search.y, search.x + search.w, search.y + search.h, false, b -> {
-			if (b == 1) search.set("");
+			if (b == InputConstants.MOUSE_BUTTON_RIGHT) search.set("");
 			focus(search);
 		});
 
@@ -459,7 +481,7 @@ public final class ConfigScreen extends Screen {
 			hoverSince = System.currentTimeMillis();
 		}
 		if (hoverNow != null && picker == null && dragging == null && System.currentTimeMillis() - hoverSince > TIP_DELAY) {
-			drawTip(g, hoverNow.desc(), mx, my);
+			tipText = hoverNow.desc(); // drawn last, on top (see extractRenderState)
 		}
 
 		if (total > ch) {
@@ -577,12 +599,30 @@ public final class ConfigScreen extends Screen {
 			boolean active = dragging != null && dragging.field == f;
 			boolean sh = active || inside(mx, my, trackX - 3, ccy - 7, right + 3, ccy + 7);
 			roundRect(g, fillX - 2, ccy - 5, fillX + 3, ccy + 6, sh ? WHITE : 0xFFD0D0D8);
-			String value = (o.tenths() ? TextUtil.fixed(v / 10.0, 1) : String.valueOf(v)) + o.suffix();
-			g.text(font, value, trackX - 8 - font.width(value), ccy - 4, active ? ACCENT_TEXT : TEXT, false);
+			String number = sliderText(o, v);
+			String value = number + o.suffix();
+			TextField t = sliderField(f, o);
+			int valueX;
+			if (t == focused) {
+				int fw = Math.max(34, font.width(t.text) + 12);
+				t.setBounds(trackX - 8 - fw, ccy - 7, fw, 14);
+				t.render(g, mx, my, true);
+				valueX = t.x;
+			} else {
+				valueX = trackX - 8 - font.width(value);
+				boolean vh = inside(mx, my, valueX - 2, ccy - 7, trackX - 4, ccy + 7);
+				g.text(font, value, valueX, ccy - 4, active || vh ? ACCENT_TEXT : TEXT, false);
+				if (vh) g.fill(valueX, ccy + 5, valueX + font.width(number), ccy + 6, ACCENT_TEXT); // looks clickable
+			}
+			addHot(valueX - 2, ccy - 7, trackX - 4, ccy + 7, true, b -> {
+				t.set(sliderText(o, getInt(f)));
+				focus(t);
+			});
 			addHot(trackX - 3, ccy - 7, right + 3, ccy + 7, true, b -> {
 				dragging = new SliderDrag(f, o, trackX, trackW);
 				applySlider(lastClickX);
 			});
+			sliders.add(new SliderArea(f, o, valueX - 2, ccy - 8, right + 3, ccy + 8));
 		}
 		drawArrow(g, it, canOpen, open, x1, y, y2, mx, my);
 	}
@@ -632,7 +672,7 @@ public final class ConfigScreen extends Screen {
 		g.centeredText(font, label, (bx1 + bx2) / 2, ccy - 4, TEXT);
 		addHot(bx1, ccy - 7, bx2, ccy + 7, true, b -> {
 			int n = labels.length;
-			set(f, ((getInt(f) + (b == 1 ? -1 : 1)) % n + n) % n);
+			set(f, ((getInt(f) + (b == InputConstants.MOUSE_BUTTON_RIGHT ? -1 : 1)) % n + n) % n);
 		});
 	}
 
@@ -1026,6 +1066,33 @@ public final class ConfigScreen extends Screen {
 
 	// ------------------------------------------------------------------ input
 
+	/**
+	 * Turns on typed characters while this screen is open. Minecraft 26.3 only sends them after a text
+	 * field asks for them, and the fields here are drawn by this screen instead of being widgets.
+	 */
+	@Override
+	protected void init() {
+		super.init();
+		Minecraft.getInstance().textInputManager().startTextInput(this);
+	}
+
+	/**
+	 * Tells Minecraft that keys are for typing here, so its Friends hotkey doesn't fire in the search box.
+	 *
+	 * @return always true, since typing anywhere starts a search
+	 */
+	@Override
+	public boolean isInputCaptured() {
+		return true;
+	}
+
+	/** Turns typed characters off again when the screen closes or another one opens. */
+	@Override
+	public void removed() {
+		Minecraft.getInstance().textInputManager().stopTextInput(this);
+		super.removed();
+	}
+
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		double x = event.x(), y = event.y();
@@ -1077,6 +1144,18 @@ public final class ConfigScreen extends Screen {
 	@Override
 	public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
 		picker = null; // the swatch it belongs to moves away
+		// Over a slider: change its value by one step instead of scrolling the list.
+		if (vertical != 0 && x >= cx && x < cx + cw && y >= cy && y < cy + ch) {
+			for (SliderArea a : sliders) {
+				if (x >= a.x1() && x < a.x2() && y >= a.y1() && y < a.y2()) {
+					int v = getInt(a.field()) + (vertical > 0 ? 1 : -1);
+					set(a.field(), Math.max(a.opt().min(), Math.min(a.opt().max(), v)));
+					TextField t = sliderFields.get(a.field());
+					if (t != null && t == focused) t.set(sliderText(a.opt(), getInt(a.field())));
+					return true;
+				}
+			}
+		}
 		if (x < px + SIDEBAR_W) sideScroll -= vertical * 18;
 		else scroll -= vertical * 30;
 		return true;
@@ -1176,6 +1255,44 @@ public final class ConfigScreen extends Screen {
 				}
 			};
 			t.onBlur = commit;
+			t.onEnter = () -> focus(null);
+			return t;
+		});
+	}
+
+	/**
+	 * Formats a slider value as typed in its input box (no suffix).
+	 *
+	 * @param o the setting's annotation
+	 * @param v stored value (tenths settings store 10x the shown value)
+	 * @return e.g. "12" or "1.5"
+	 */
+	private static String sliderText(Opt o, int v) {
+		return o.tenths() ? TextUtil.fixed(v / 10.0, 1) : String.valueOf(v);
+	}
+
+	/**
+	 * Returns (creating once) the input box of a slider setting, opened by clicking its number.
+	 * Enter or clicking away applies it, kept inside the slider's range; anything that isn't a number
+	 * keeps the old value.
+	 *
+	 * @param f the slider field
+	 * @param o its annotation (range, tenths)
+	 * @return the text field
+	 */
+	private TextField sliderField(Field f, Opt o) {
+		return sliderFields.computeIfAbsent(f, k -> {
+			TextField t = new TextField(8, "");
+			t.allowed = o.tenths() ? "0123456789.,-" : "0123456789-";
+			t.onBlur = () -> {
+				try {
+					double d = Double.parseDouble(t.text.trim().replace(',', '.'));
+					int v = (int) Math.round(o.tenths() ? d * 10 : d);
+					set(f, Math.max(o.min(), Math.min(o.max(), v)));
+				} catch (NumberFormatException ignored) {
+					// keep the old value
+				}
+			};
 			t.onEnter = () -> focus(null);
 			return t;
 		});

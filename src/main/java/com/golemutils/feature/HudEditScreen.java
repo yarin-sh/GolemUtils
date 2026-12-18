@@ -3,6 +3,7 @@ package com.golemutils.feature;
 import com.golemutils.config.Settings;
 import com.golemutils.data.GolemData;
 import com.golemutils.util.Palette;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -35,8 +36,10 @@ public class HudEditScreen extends Screen {
 	/** Save / Discard button size. */
 	private static final int BTN_W = 56, BTN_H = 14;
 
-	// GLFW key codes.
-	private static final int KEY_RIGHT = 262, KEY_LEFT = 263, KEY_DOWN = 264, KEY_UP = 265;
+	// Key and mouse button codes, from Minecraft (the raw numbers changed in 26.3).
+	private static final int KEY_RIGHT = InputConstants.KEY_RIGHT, KEY_LEFT = InputConstants.KEY_LEFT,
+			KEY_DOWN = InputConstants.KEY_DOWN, KEY_UP = InputConstants.KEY_UP;
+	private static final int LEFT_CLICK = InputConstants.MOUSE_BUTTON_LEFT, RIGHT_CLICK = InputConstants.MOUSE_BUTTON_RIGHT;
 
 	/**
 	 * An element's state when the screen was opened, for Discard.
@@ -319,11 +322,11 @@ public class HudEditScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		double x = event.x(), y = event.y();
-		if (event.button() == 0 && in(saveButton(), x, y)) {
+		if (event.button() == LEFT_CLICK && in(saveButton(), x, y)) {
 			onClose();
 			return true;
 		}
-		if (event.button() == 0 && in(discardButton(), x, y)) {
+		if (event.button() == LEFT_CLICK && in(discardButton(), x, y)) {
 			discard();
 			return true;
 		}
@@ -335,11 +338,11 @@ public class HudEditScreen extends Screen {
 		selected = e;
 		Settings s = Settings.INSTANCE;
 		float[] b = box(e);
-		if (event.button() == 1) { // right-click: back to normal size
+		if (event.button() == RIGHT_CLICK) { // right-click: back to normal size
 			e.setSize().set(s, 10);
 			return true;
 		}
-		if (event.button() != 0) return true;
+		if (event.button() != LEFT_CLICK) return true;
 		if (in(alignButton(b), x, y)) {
 			cycleAlign(e);
 			return true;

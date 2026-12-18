@@ -184,13 +184,21 @@ public final class Settings {
 
 	@Opt(name = "Show prefire spot", category = "Combat", sub = "Prefire spots", desc = "Marks your saved prefire block for the current Golem location (/golemutils prefire set)")
 	public boolean prefirespot = true;
+	@Opt(name = "Prefire spot range", category = "Combat", sub = "Prefire spots",
+			desc = "The prefire box (saved or auto) only shows while you are within this many blocks of it (default 30)",
+			min = 5, max = 100, suffix = " blocks")
+	public int prefirerange = 30;
 	@Opt(name = "Only show prefire spot when Stage 4 or 5", category = "Combat", sub = "Prefire spots", desc = "Hides the prefire marker before Stage 4", more = true)
 	public boolean prefirehide = false;
 	@Opt(name = "Show \"PREFIRE\" label", category = "Combat", sub = "Prefire spots", desc = "Shows a label above the prefire block")
 	public boolean prefirelabel = true;
 	@Opt(name = "Prefire distance from spawn", category = "Combat", sub = "Prefire spots", desc = "Preferred horizontal distance (blocks) between your prefire spot and the Golem spawn, for /golemutils prefire suggest", min = 3, max = 30)
 	public int prefiresuggestdistance = 8;
-	@Opt(name = "Auto prefire spot", category = "Combat", sub = "Prefire spots", desc = "Within 30 blocks of the statue the Golem is currently at, always show its prefire spot (any stage). Uses your saved spot, or picks the best one automatically if none is saved (needs the Golem spawn point recorded)")
+	@Opt(name = "Arc safety margin", category = "Combat", sub = "Prefire spots",
+			desc = "Room kept free around the arrow's path, so a slightly-off shot doesn't hit a ceiling or wall edge (default 0.3 blocks). Used for suggested spots and the blocked-arc warning",
+			min = 0, max = 10, tenths = true, suffix = " blocks", more = true)
+	public int prefireclearance = 3;
+	@Opt(name = "Auto prefire spot", category = "Combat", sub = "Prefire spots", desc = "Within the prefire spot range of the statue the Golem is currently at, always show its prefire spot (any stage). Uses your saved spot, or picks the best one automatically if none is saved (needs the Golem spawn point recorded)")
 	public boolean prefireauto = false;
 	@Opt(name = "Show aim pointer", category = "Combat", sub = "Aim helper", desc = "Shows where to look so arrows land on the Golem spawn point, plus an aim helper under the crosshair")
 	public boolean prefireaim = true;
@@ -241,6 +249,10 @@ public final class Settings {
 			desc = "How long before the Golem spawns the lock lets go, so you can move again (default 1.0s)",
 			min = 0, max = 100, tenths = true, suffix = "s")
 	public int aimlockrelease = 10;
+	@Opt(name = "Aim lock range", category = "Combat", sub = "Aim lock",
+			desc = "The lock only engages while you stand within this many blocks of the Golem spawn point, so it never grabs your mouse elsewhere, e.g. at the Dragon (default 15)",
+			min = 1, max = 20, suffix = " blocks")
+	public int aimlockrange = 15;
 	@Opt(name = "Lock items", category = "Combat", sub = "Aim lock",
 			desc = "Items that allow the lock, by ID: the SkyBlock ID (e.g. the one shown with /golemutils prefire lock add while holding it) or a Minecraft ID like minecraft:bow. Empty list = the lock never engages")
 	public List<String> aimlockitems = new ArrayList<>();
