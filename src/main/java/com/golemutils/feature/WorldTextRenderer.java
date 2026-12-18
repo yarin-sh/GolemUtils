@@ -58,7 +58,7 @@ public final class WorldTextRenderer {
 		PoseStack pose = ctx.poseStack();
 		pose.pushPose();
 		pose.translate(x - cam.x, y - cam.y, z - cam.z);
-		pose.mulPose(rotation);
+		pose.rotate(rotation);
 		pose.scale(scale, -scale, scale);
 		ctx.submitNodeCollector().submitText(pose, -font.width(text) / 2f, -font.lineHeight / 2f, text, false,
 				Font.DisplayMode.SEE_THROUGH, LightCoordsUtil.FULL_BRIGHT, color,

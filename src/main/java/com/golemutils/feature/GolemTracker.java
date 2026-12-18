@@ -247,6 +247,7 @@ public final class GolemTracker {
 	 */
 	public static void tick(Minecraft mc) {
 		Scheduler.tick();
+		PersonalBests.tick();
 
 		if (mc.level != lastLevel) {
 			if (lastLevel != null || mc.level != null) onWorldChange();
@@ -818,6 +819,7 @@ public final class GolemTracker {
 	 * @param message the incoming message
 	 */
 	public static void onChat(Component message) {
+		PersonalBests.holdAnnouncements(); // personal bests wait until the Golem's death message is done
 		String plain = TextUtil.strip(TextUtil.toLegacy(message));
 		// Hypixel can send several lines (or a line wrapped in blank lines) as one message: handle each line.
 		for (String line : plain.split("\\R")) {

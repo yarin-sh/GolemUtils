@@ -27,7 +27,7 @@ public final class PrefireFinder {
 	private PrefireFinder() {}
 
 	/** Player eye height when standing. */
-	private static final double EYE = 1.62;
+	public static final double EYE = 1.62;
 	/** How many suggestions to return at most. */
 	private static final int MAX_RESULTS = 5;
 	/** Suggestions must be at least this far apart (blocks). */

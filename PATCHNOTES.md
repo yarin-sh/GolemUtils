@@ -1,3 +1,15 @@
+# Next update (not released yet)
+
+- **Minecraft 26.3** support (this version only runs on 26.3).
+- **Ceiling check for prefire spots:** the arrow arc now keeps a safety margin free around it (above, below and to the sides), so suggested and auto spots avoid ceilings and wall edges the arrow could clip. Change it with **Combat → Prefire spots → Arc safety margin** (default 0.3 blocks).
+- If your saved prefire spot's arc hits a block, its label turns red and says **arc blocked!**
+- If the arc from where you stand hits a block, it turns red, the spot it hits is marked, and the aim hint says **Arc blocked!**
+- **Prefire spot range** (Combat → Prefire spots): the prefire box only shows while you are within this many blocks of it (default 30). Your saved spot used to show from any distance.
+- **Aim lock range** (Combat → Aim lock): the lock only engages while you stand within this many blocks of the Golem spawn point (default 15, up to 20). It used to engage anywhere, e.g. while shooting the Dragon.
+- **Sliders:** scroll over a slider to change it by one step, or click its number to type a value.
+- Setting descriptions now show on top of everything instead of being cut by the rows behind them.
+- **NEW PERSONAL BEST!** messages no longer cut Hypixel's "END STONE PROTECTOR DOWN!" message in two: they now come right after it, with one sound.
+
 # GolemUtils 1.1.1
 
 - **Loot Tracker → Golem Stats lines** is shorter: only the main lines show (kills, since last kill, last hit %, avg DPS, Runecrafting XP, the four rare drops, highest damage and DPS). The other 28 sit behind a **▸ more** chip, which also says how many of them are on.

@@ -97,10 +97,44 @@ public final class PersonalBests {
 		GolemData.save();
 		HudRenderer.updateLootTrackerText();
 		if (old == null || !Settings.INSTANCE.overall) return;
-		if (Settings.INSTANCE.pbannounce) {
-			Chat.prefixed("&u&lNEW PERSONAL BEST! &p" + kind.label() + ": &v" + kind.format().apply(value)
-					+ " &7(was " + kind.format().apply(old.value) + ")");
+		// Held back until Hypixel's "END STONE PROTECTOR DOWN!" message has finished, so it isn't cut in two.
+		pending.add(Settings.INSTANCE.pbannounce
+				? "&u&lNEW PERSONAL BEST! &p" + kind.label() + ": &v" + kind.format().apply(value)
+						+ " &7(was " + kind.format().apply(old.value) + ")"
+				: null);
+		holdAnnouncements();
+	}
+
+	/** Personal best messages waiting to be sent (null = sound only, when announcing is off). */
+	private static final List<String> pending = new ArrayList<>();
+	/** When the waiting messages may be sent (epoch ms). */
+	private static long sendAt;
+	/** How long after the last chat line the waiting messages are sent. */
+	private static final long QUIET_MS = 400;
+	/** Send them at the latest this long after the first one, even if chat keeps coming. */
+	private static final long MAX_WAIT_MS = 3000;
+	/** When the oldest waiting message was added (epoch ms). */
+	private static long firstPendingAt;
+
+	/**
+	 * Pushes the waiting personal best messages back a little. Called for every incoming chat
+	 * message, so they are sent once the Golem's death message has stopped arriving.
+	 */
+	public static void holdAnnouncements() {
+		if (pending.isEmpty()) return;
+		long now = System.currentTimeMillis();
+		if (pending.size() == 1 && sendAt == 0) firstPendingAt = now;
+		sendAt = Math.min(now + QUIET_MS, firstPendingAt + MAX_WAIT_MS);
+	}
+
+	/** Sends the waiting personal best messages (with one sound) once chat has been quiet. Call every tick. */
+	public static void tick() {
+		if (pending.isEmpty() || System.currentTimeMillis() < sendAt) return;
+		for (String message : pending) {
+			if (message != null) Chat.prefixed(message);
 		}
+		pending.clear();
+		sendAt = 0;
 		DropSounds.personalBest();
 	}
 
